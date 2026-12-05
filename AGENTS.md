@@ -153,15 +153,12 @@ All extension API calls use `browser.*` imported from `src/shared/browser.ts`, w
 
 ## CI
 
-| Workflow | File                                          | Triggers                       | Steps                                          |
-| -------- | --------------------------------------------- | ------------------------------ | ---------------------------------------------- |
-| CI       | `.github/workflows/ci.yml`                    | push (all branches), PR → main | lint, build, package consumer checks, extension output checks, verify committed `dist/lib/` |
-| Tests    | `.github/workflows/tests.yml`                 | push (all branches), PR → main | test with coverage                             |
-| Artifact sync | `.github/workflows/dependabot-artifacts.yml` | failed CI on a `dependabot/**` PR | rebuild `dist/lib/`, commit and push it to the PR branch |
+| Workflow | File                          | Triggers                       | Steps                                          |
+| -------- | ----------------------------- | ------------------------------ | ---------------------------------------------- |
+| CI       | `.github/workflows/ci.yml`    | push (all branches), PR → main | lint, build, package consumer checks, extension output checks, verify committed `dist/lib/` |
+| Tests    | `.github/workflows/tests.yml` | push (all branches), PR → main | test with coverage                             |
 
 The `dist/lib/` check rebuilds and fails on any difference from the commit. It tests **two** conditions — `git diff` for modified files, and `git ls-files --others` for a newly emitted file that was never added, which `git diff` alone would not catch. A stale committed artifact fails silently otherwise, because consumers keep asserting against the old logic.
-
-Dependabot cannot run builds, so a dependency bump that changes webpack's generated output fails that check. The artifact sync workflow rebuilds and pushes `dist/lib/` to the PR branch, which reruns CI. It needs the `ARTIFACT_SYNC_TOKEN` repository secret (a classic PAT with `repo` scope, or `public_repo` for this public repo): pushes made with the built-in `GITHUB_TOKEN` do not trigger a new workflow run. Without the secret the workflow skips with a warning.
 
 Actions are pinned to commit SHAs for supply-chain security. Dependabot is configured to keep them up to date weekly.
 
