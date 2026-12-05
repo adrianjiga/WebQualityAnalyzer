@@ -1,0 +1,86 @@
+name: Sync library artifacts for Dependabot PRs
+
+# Dependabot bumps webpack, which can change the generated dist/lib bundles
+# without touching their committed copies. CI correctly rejects that drift,
+# but Dependabot cannot run npm build. Rebuild the artifacts and push them to
+# the PR branch so the PR's checks can pass.
+#
+# A PAT/GitHub App token is required: pushes made with the built-in
+# GITHUB_TOKEN do not trigger a new CI run. Store it as ARTIFACT_SYNC_TOKEN
+# (classic PAT with repo scope; public_repo is enough for a public repo).
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: ['dependabot/**']
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_commit.author.name != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check for artifact sync token
+        id: token
+        env:
+          TOKEN: ${{ secrets.ARTIFACT_SYNC_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::ARTIFACT_SYNC_TOKEN is not set; Dependabot artifact sync is disabled."
+          else
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out the Dependabot branch
+        if: steps.token.outputs.available == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          token: ${{ secrets.ARTIFACT_SYNC_TOKEN }}
+          persist-credentials: true
+
+      - name: Switch from the detached SHA to the PR branch
+        if: steps.token.outputs.available == 'true'
+        env:
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: git checkout -B "$BRANCH"
+
+      - name: Set up Node
+        if: steps.token.outputs.available == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 'lts/*'
+          cache: npm
+
+      - name: Install dependencies
+        if: steps.token.outputs.available == 'true'
+        run: npm ci
+
+      - name: Rebuild committed library artifacts
+        if: steps.token.outputs.available == 'true'
+        run: npm run build:lib
+
+      - name: Push rebuilt artifacts to the PR branch
+        if: steps.token.outputs.available == 'true'
+        env:
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          untracked=$(git ls-files --others --exclude-standard -- dist/lib)
+          if [ -z "$untracked" ] && git diff --quiet -- dist/lib; then
+            echo "dist/lib is already up to date."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- dist/lib
+          git commit -m 'chore: rebuild dist/lib'
+          git push origin "HEAD:refs/heads/$BRANCH"
