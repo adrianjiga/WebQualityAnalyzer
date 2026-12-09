@@ -28,7 +28,7 @@
     "@babel/preset-env": "^8.1.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
-    "@types/chrome": "^0.3.7",
+    "@types/chrome": "^0.3.10",
     "@types/jest": "^30.0.0",
     "@types/webextension-polyfill": "^0.12.6",
     "@typescript-eslint/eslint-plugin": "^8.72.1",
