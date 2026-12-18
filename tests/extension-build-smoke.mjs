@@ -1,12 +1,19 @@
 import { access, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+const { version } = JSON.parse(await readFile('package.json', 'utf8'));
+
 for (const browser of ['chrome', 'firefox']) {
   const outputDirectory = join('dist', browser);
   const manifest = JSON.parse(
     await readFile(join(outputDirectory, 'manifest.json'), 'utf8')
   );
 
+  if (manifest.version !== version) {
+    throw new Error(
+      `${browser} manifest version ${manifest.version} is not package.json's ${version}`
+    );
+  }
   if (manifest.manifest_version !== 3) {
     throw new Error(`${browser} manifest is not Manifest V3`);
   }
