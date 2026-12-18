@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "WebQualityAnalyzer",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Web quality analysis browser extension for developers and QA professionals",
   "icons": {
     "16": "icons/icon-16.png",
