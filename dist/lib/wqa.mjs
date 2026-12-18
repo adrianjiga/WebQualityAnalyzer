@@ -85,9 +85,6 @@ function hasAriaName(el) {
         .split(/\s+/)
         .some((id) => document.getElementById(id)?.textContent?.trim()));
 }
-const MISSING_LANGUAGE_DEDUCTION = 10;
-const EMPTY_CONTROL_DEDUCTION = 3;
-const EMPTY_CONTROL_CAP = 15;
 function hasExposedText(node) {
     if (node.nodeType === Node.TEXT_NODE)
         return Boolean(node.textContent?.trim());
@@ -133,7 +130,7 @@ function analyzeAccessibility(settings = _shared_settings__WEBPACK_IMPORTED_MODU
             severity: 'high',
         });
         suggestions.push('Set the lang attribute on the <html> element');
-        score -= MISSING_LANGUAGE_DEDUCTION;
+        score -= settings.missingLanguageDeduction;
     }
     // Check for missing alt text on images
     const images = document.querySelectorAll('img, input[type="image" i]');
@@ -187,15 +184,19 @@ function analyzeAccessibility(settings = _shared_settings__WEBPACK_IMPORTED_MODU
             'links have no text or accessible name',
             'Give every link text, or an aria-label when it only contains an icon',
             Array.from(document.querySelectorAll('a[href]')).filter((link) => !hasAccessibleName(link) && isExposed(link)),
+            settings.emptyLinkDeduction,
+            settings.emptyLinkCap,
         ],
         [
             'Empty Buttons',
             'buttons have no text or accessible name',
             'Give every button text, or an aria-label when it only contains an icon',
             Array.from(document.querySelectorAll('button, [role="button"], input[type="button" i]')).filter((button) => isEmptyButton(button) && isExposed(button)),
+            settings.emptyButtonDeduction,
+            settings.emptyButtonCap,
         ],
     ];
-    for (const [type, description, suggestion, elements] of emptyControls) {
+    for (const [type, description, suggestion, elements, deduction, cap] of emptyControls) {
         const first = elements[0];
         if (!first)
             continue;
@@ -207,7 +208,7 @@ function analyzeAccessibility(settings = _shared_settings__WEBPACK_IMPORTED_MODU
             htmlSnippet: (0,_utils__WEBPACK_IMPORTED_MODULE_0__.getHtmlSnippet)(first),
         });
         suggestions.push(suggestion);
-        score -= Math.min(EMPTY_CONTROL_CAP, elements.length * EMPTY_CONTROL_DEDUCTION);
+        score -= Math.min(cap, elements.length * deduction);
     }
     // Check for color contrast (basic check)
     const elementsWithColor = document.querySelectorAll('[style*="color"]');
@@ -338,6 +339,11 @@ const DEFAULT_SETTINGS = {
         unlabelledInputDeduction: 4,
         unlabelledInputCap: 20,
         headingHierarchyDeduction: 10,
+        missingLanguageDeduction: 10,
+        emptyLinkDeduction: 3,
+        emptyLinkCap: 15,
+        emptyButtonDeduction: 3,
+        emptyButtonCap: 15,
     },
     seo: {
         enabled: true,
@@ -349,6 +355,14 @@ const DEFAULT_SETTINGS = {
         noMetaDescDeduction: 20,
         noH1Deduction: 20,
         multipleH1Deduction: 15,
+        shortTitleDeduction: 15,
+        longTitleDeduction: 5,
+        shortMetaDescDeduction: 10,
+        longMetaDescDeduction: 5,
+        noindexDeduction: 25,
+        noViewportDeduction: 10,
+        vagueLinkDeduction: 1,
+        vagueLinkCap: 10,
     },
     performance: {
         enabled: true,
@@ -360,6 +374,11 @@ const DEFAULT_SETTINGS = {
         externalResourcesDeductionCap: 15,
         inlineStylesThreshold: 20,
         externalLinksDeductionCap: 10,
+        largeImageDeduction: 3,
+        largeImageCap: 20,
+        lazyLoadDeduction: 10,
+        inlineStylesDeduction: 5,
+        externalLinkDeduction: 1,
     },
 };
 const SETTING_LIMITS = {
@@ -369,6 +388,11 @@ const SETTING_LIMITS = {
         unlabelledInputDeduction: [0, 25],
         unlabelledInputCap: [0, 100],
         headingHierarchyDeduction: [0, 50],
+        missingLanguageDeduction: [0, 50],
+        emptyLinkDeduction: [0, 25],
+        emptyLinkCap: [0, 100],
+        emptyButtonDeduction: [0, 25],
+        emptyButtonCap: [0, 100],
     },
     seo: {
         titleMinLength: [1, 100],
@@ -379,6 +403,14 @@ const SETTING_LIMITS = {
         noMetaDescDeduction: [0, 100],
         noH1Deduction: [0, 50],
         multipleH1Deduction: [0, 50],
+        shortTitleDeduction: [0, 100],
+        longTitleDeduction: [0, 100],
+        shortMetaDescDeduction: [0, 100],
+        longMetaDescDeduction: [0, 100],
+        noindexDeduction: [0, 100],
+        noViewportDeduction: [0, 100],
+        vagueLinkDeduction: [0, 25],
+        vagueLinkCap: [0, 100],
     },
     performance: {
         imageMaxWidth: [1, 9999],
@@ -389,6 +421,11 @@ const SETTING_LIMITS = {
         externalResourcesDeductionCap: [0, 100],
         inlineStylesThreshold: [0, 200],
         externalLinksDeductionCap: [0, 50],
+        largeImageDeduction: [0, 25],
+        largeImageCap: [0, 100],
+        lazyLoadDeduction: [0, 100],
+        inlineStylesDeduction: [0, 100],
+        externalLinkDeduction: [0, 25],
     },
 };
 Object.freeze(DEFAULT_SETTINGS.accessibility);
@@ -409,10 +446,6 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony import */ var _shared_settings__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(4);
 
 
-const NOINDEX_DEDUCTION = 25;
-const NO_VIEWPORT_DEDUCTION = 10;
-const VAGUE_LINK_DEDUCTION = 1;
-const VAGUE_LINK_CAP = 10;
 const VAGUE_LINK_TEXT = new Set([
     'click here',
     'click this',
@@ -451,7 +484,7 @@ function analyzeSEO(settings = _shared_settings__WEBPACK_IMPORTED_MODULE_1__.DEF
             severity: 'medium'
         });
         suggestions.push('Make page title more descriptive (50-60 characters recommended)');
-        score -= 15;
+        score -= settings.shortTitleDeduction;
     }
     else if (title.length > settings.titleMaxLength) {
         issues.push({
@@ -460,7 +493,7 @@ function analyzeSEO(settings = _shared_settings__WEBPACK_IMPORTED_MODULE_1__.DEF
             severity: 'low'
         });
         suggestions.push('Shorten page title to 50-60 characters for better search results');
-        score -= 5;
+        score -= settings.longTitleDeduction;
     }
     // Check for meta description
     const metaDescription = document.querySelector('meta[name="description"]');
@@ -482,7 +515,7 @@ function analyzeSEO(settings = _shared_settings__WEBPACK_IMPORTED_MODULE_1__.DEF
                 severity: 'medium'
             });
             suggestions.push('Expand meta description to 150-160 characters');
-            score -= 10;
+            score -= settings.shortMetaDescDeduction;
         }
         else if (content.length > settings.metaDescMaxLength) {
             issues.push({
@@ -491,7 +524,7 @@ function analyzeSEO(settings = _shared_settings__WEBPACK_IMPORTED_MODULE_1__.DEF
                 severity: 'low'
             });
             suggestions.push('Shorten meta description to 150-160 characters');
-            score -= 5;
+            score -= settings.longMetaDescDeduction;
         }
     }
     // Check for H1 heading
@@ -526,7 +559,7 @@ function analyzeSEO(settings = _shared_settings__WEBPACK_IMPORTED_MODULE_1__.DEF
             severity: 'high',
         });
         suggestions.push('Remove noindex from the robots meta tag if this page should appear in search results');
-        score -= NOINDEX_DEDUCTION;
+        score -= settings.noindexDeduction;
     }
     if (!document.querySelector('meta[name="viewport" i]')?.getAttribute('content')?.trim()) {
         issues.push({
@@ -535,7 +568,7 @@ function analyzeSEO(settings = _shared_settings__WEBPACK_IMPORTED_MODULE_1__.DEF
             severity: 'medium',
         });
         suggestions.push('Add <meta name="viewport" content="width=device-width, initial-scale=1">');
-        score -= NO_VIEWPORT_DEDUCTION;
+        score -= settings.noViewportDeduction;
     }
     const vagueLinks = Array.from(document.querySelectorAll('a[href]')).filter((link) => VAGUE_LINK_TEXT.has((link.textContent ?? '')
         .toLowerCase()
@@ -552,7 +585,7 @@ function analyzeSEO(settings = _shared_settings__WEBPACK_IMPORTED_MODULE_1__.DEF
             htmlSnippet: (0,_utils__WEBPACK_IMPORTED_MODULE_0__.getHtmlSnippet)(firstVagueLink),
         });
         suggestions.push('Replace link text such as "click here" or "read more" with text that describes the destination');
-        score -= Math.min(VAGUE_LINK_CAP, vagueLinks.length * VAGUE_LINK_DEDUCTION);
+        score -= Math.min(settings.vagueLinkCap, vagueLinks.length * settings.vagueLinkDeduction);
     }
     // Check for canonical URL
     const canonical = document.querySelector('link[rel="canonical"]');
@@ -601,7 +634,7 @@ function analyzePerformance(settings = _shared_settings__WEBPACK_IMPORTED_MODULE
             htmlSnippet: firstLarge ? (0,_utils__WEBPACK_IMPORTED_MODULE_0__.getHtmlSnippet)(firstLarge) : undefined,
         });
         suggestions.push('Optimize large images and use appropriate formats (WebP, AVIF)');
-        score -= Math.min(20, largeImages.length * 3);
+        score -= Math.min(settings.largeImageCap, largeImages.length * settings.largeImageDeduction);
     }
     if (imagesWithUnknownDimensions.length > 0) {
         suggestions.push(`${imagesWithUnknownDimensions.length} images could not be checked for intrinsic dimensions; verify they load successfully and inspect their source sizes`);
@@ -616,7 +649,7 @@ function analyzePerformance(settings = _shared_settings__WEBPACK_IMPORTED_MODULE
             severity: 'low'
         });
         suggestions.push('Add loading="lazy" to images below the fold');
-        score -= 10;
+        score -= settings.lazyLoadDeduction;
     }
     // Check for external resources
     const externalResources = new Set();
@@ -656,7 +689,7 @@ function analyzePerformance(settings = _shared_settings__WEBPACK_IMPORTED_MODULE
             severity: 'low'
         });
         suggestions.push('Move inline styles to CSS files for better caching');
-        score -= 5;
+        score -= settings.inlineStylesDeduction;
     }
     // Check for new-tab external links without rel=noopener
     const externalLinks = Array.from(document.querySelectorAll('a[href]')).filter((link) => {
@@ -681,7 +714,7 @@ function analyzePerformance(settings = _shared_settings__WEBPACK_IMPORTED_MODULE
             severity: 'low'
         });
         suggestions.push('Add rel="noopener noreferrer" to external links that open in a new tab');
-        score -= Math.min(settings.externalLinksDeductionCap, externalLinksWithoutRel.length);
+        score -= Math.min(settings.externalLinksDeductionCap, externalLinksWithoutRel.length * settings.externalLinkDeduction);
     }
     return { score: Math.max(0, score), issues, suggestions };
 }
