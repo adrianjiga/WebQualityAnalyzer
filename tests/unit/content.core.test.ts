@@ -3,7 +3,11 @@ import {
   performQualityAnalysis,
 } from '../../src/content/content';
 import { ANALYZER_GLOBAL, InjectedAnalyzer } from '../../src/shared/injection';
-import { getCssSelector, getHtmlSnippet } from '../../src/content/utils';
+import {
+  escapeCssIdentifier,
+  getCssSelector,
+  getHtmlSnippet,
+} from '../../src/content/utils';
 
 beforeEach(() => {
   document.head.replaceChildren();
@@ -193,9 +197,70 @@ describe('getCssSelector', () => {
     expect(selector).toMatch(/p/);
   });
 
+  it('escapes utility classes so the selector resolves to the element', () => {
+    const div = document.createElement('div');
+    div.className = 'md:flex w-1/2';
+    const img = document.createElement('img');
+    img.className = 'sm:w-[50%]';
+    div.appendChild(img);
+    document.body.appendChild(div);
+    expect(document.querySelector(getCssSelector(img))).toBe(img);
+  });
+
+  it.each(['a.b', 'name"]', 'x y'])('escapes the id %p', (id) => {
+    const div = document.createElement('div');
+    div.id = id;
+    const span = document.createElement('span');
+    div.appendChild(span);
+    document.body.appendChild(div);
+    expect(document.querySelector(getCssSelector(span))).toBe(span);
+  });
+
+  // jsdom's selector engine does not resolve hex escapes, so these two are
+  // asserted as strings; they match what CSS.escape produces in a browser.
+  it.each([
+    ['1st', 'div#\\31 st > span'],
+    ['-9', 'div#-\\39  > span'],
+  ])('hex-escapes a leading digit in the id %p', (id, expected) => {
+    const div = document.createElement('div');
+    div.id = id;
+    const span = document.createElement('span');
+    div.appendChild(span);
+    document.body.appendChild(div);
+    expect(getCssSelector(span)).toBe(expected);
+  });
+
+  it('keeps the case of SVG element names and does not throw', () => {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    const foreign = document.createElementNS(ns, 'foreignObject');
+    foreign.setAttribute('class', 'fo');
+    const img = document.createElement('img');
+    foreign.appendChild(img);
+    svg.appendChild(foreign);
+    document.body.appendChild(svg);
+    expect(getCssSelector(img)).toBe('body > svg > foreignObject.fo > img');
+  });
+
   it('returns the tag name alone for an orphan element with no parent chain', () => {
     const orphan = document.createElement('span');
     expect(getCssSelector(orphan)).toBe('span');
+  });
+});
+
+describe('escapeCssIdentifier', () => {
+  it('leaves plain identifiers untouched', () => {
+    expect(escapeCssIdentifier('card-title_2')).toBe('card-title_2');
+  });
+
+  it('escapes control characters, a lone hyphen and NUL', () => {
+    expect(escapeCssIdentifier('a\u0001b')).toBe('a\\1 b');
+    expect(escapeCssIdentifier('-')).toBe('\\-');
+    expect(escapeCssIdentifier('\u0000')).toBe('\uFFFD');
+  });
+
+  it('keeps non-ASCII characters', () => {
+    expect(escapeCssIdentifier('größe')).toBe('größe');
   });
 });
 
