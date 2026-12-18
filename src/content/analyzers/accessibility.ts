@@ -90,11 +90,6 @@ export function analyzeAccessibility(
     );
   }
 
-  // Check for focus indicators
-  if (document.querySelector('button, a, input, select, textarea') !== null) {
-    suggestions.push('Ensure all interactive elements have visible focus indicators');
-  }
-
   // Check for heading hierarchy
   const headings = document.querySelectorAll('h1, h2, h3, h4, h5, h6');
   if (headings.length > 0) {

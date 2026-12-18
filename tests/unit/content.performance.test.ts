@@ -30,15 +30,6 @@ describe('analyzePerformance', () => {
     expect(result.issues).toHaveLength(0);
   });
 
-  it('returns no suggestions for a perfectly clean page (score 100)', () => {
-    const result = analyzePerformance();
-    expect(result.suggestions).not.toContain(
-      'Consider using a Content Delivery Network (CDN) for static assets'
-    );
-    expect(result.suggestions).not.toContain('Enable gzip compression on your server');
-    expect(result.suggestions).not.toContain('Minify CSS and JavaScript files');
-  });
-
   it('uses configured external-resource deduction rate and cap', () => {
     appendExternalScripts(15);
     const result = analyzePerformance({
@@ -51,15 +42,14 @@ describe('analyzePerformance', () => {
     expect(result.score).toBe(92);
   });
 
-  it('includes three generic performance suggestions when the page has issues', () => {
-    // 4 images without a loading attribute trigger the Lazy Loading issue (score < 100)
+  it('emits only suggestions tied to a detected issue', () => {
     appendImgs(4);
     const result = analyzePerformance();
-    expect(result.suggestions).toContain(
-      'Consider using a Content Delivery Network (CDN) for static assets'
-    );
-    expect(result.suggestions).toContain('Enable gzip compression on your server');
-    expect(result.suggestions).toContain('Minify CSS and JavaScript files');
+    expect(result.score).toBeLessThan(100);
+    expect(result.suggestions).toEqual([
+      '4 images could not be checked for intrinsic dimensions; verify they load successfully and inspect their source sizes',
+      'Add loading="lazy" to images below the fold',
+    ]);
   });
 
   // ── Large images ────────────────────────────────────────────────────────────

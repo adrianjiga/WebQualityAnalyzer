@@ -462,35 +462,15 @@ describe('analyzeAccessibility', () => {
       );
     });
 
-    it('adds focus-indicator suggestion when interactive elements are present', () => {
-      const btn = document.createElement('button');
-      btn.textContent = 'Click me';
-      document.body.appendChild(btn);
-      expect(analyzeAccessibility().suggestions).toContain(
-        'Ensure all interactive elements have visible focus indicators'
-      );
-    });
-
-    it('adds focus-indicator suggestion for anchor elements', () => {
+    it('does not add an unverified focus-indicator suggestion', () => {
       const a = document.createElement('a');
       a.href = '#';
+      a.textContent = 'Home';
       document.body.appendChild(a);
-      expect(analyzeAccessibility().suggestions).toContain(
-        'Ensure all interactive elements have visible focus indicators'
-      );
-    });
-
-    it('does not add focus-indicator suggestion on a page with no interactive elements', () => {
-      const p = document.createElement('p');
-      p.textContent = 'No buttons here';
-      document.body.appendChild(p);
-      expect(analyzeAccessibility().suggestions).not.toContain(
-        'Ensure all interactive elements have visible focus indicators'
-      );
+      expect(analyzeAccessibility().suggestions).toEqual([]);
     });
   });
 
-  // ── Score floor ─────────────────────────────────────────────────────────────
   it('never returns a score below 0', () => {
     for (let i = 0; i < 20; i++) appendImg('x.jpg');
     for (let i = 0; i < 10; i++) appendInput('text');
