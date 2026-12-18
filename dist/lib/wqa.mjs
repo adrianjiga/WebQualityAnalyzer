@@ -259,6 +259,7 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony export */   isAriaHidden: () => (/* binding */ isAriaHidden),
 /* harmony export */   isRendered: () => (/* binding */ isRendered),
 /* harmony export */   queryAll: () => (/* binding */ queryAll),
+/* harmony export */   resolveSelector: () => (/* binding */ resolveSelector),
 /* harmony export */   styleOf: () => (/* binding */ styleOf)
 /* harmony export */ });
 const MAX_ISSUE_ELEMENTS = 25;
@@ -289,6 +290,26 @@ function getCssSelector(el) {
     return container
         ? `${getCssSelector(container)}${NESTED_SELECTOR_SEPARATOR}${selector}`
         : selector;
+}
+function resolveSelector(selector) {
+    let root = document;
+    let found = null;
+    for (const part of selector.split(NESTED_SELECTOR_SEPARATOR)) {
+        if (!root)
+            return null;
+        try {
+            found = root.querySelector(part);
+        }
+        catch {
+            return null;
+        }
+        if (!found)
+            return null;
+        root =
+            found.shadowRoot ??
+                (found.localName === 'iframe' ? frameDocument(found) : null);
+    }
+    return found;
 }
 function getContainingElement(el) {
     const root = el.getRootNode();
@@ -1052,7 +1073,8 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony export */   analyzeSEO: () => (/* reexport safe */ _content_analyzers_seo__WEBPACK_IMPORTED_MODULE_2__.analyzeSEO),
 /* harmony export */   getCssSelector: () => (/* reexport safe */ _content_utils__WEBPACK_IMPORTED_MODULE_4__.getCssSelector),
 /* harmony export */   getHtmlSnippet: () => (/* reexport safe */ _content_utils__WEBPACK_IMPORTED_MODULE_4__.getHtmlSnippet),
-/* harmony export */   performQualityAnalysis: () => (/* reexport safe */ _content_analyze__WEBPACK_IMPORTED_MODULE_0__.performQualityAnalysis)
+/* harmony export */   performQualityAnalysis: () => (/* reexport safe */ _content_analyze__WEBPACK_IMPORTED_MODULE_0__.performQualityAnalysis),
+/* harmony export */   resolveSelector: () => (/* reexport safe */ _content_utils__WEBPACK_IMPORTED_MODULE_4__.resolveSelector)
 /* harmony export */ });
 /* harmony import */ var _content_analyze__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(1);
 /* harmony import */ var _content_analyzers_accessibility__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(2);
@@ -1133,4 +1155,5 @@ const __webpack_exports__collectIssues = __webpack_exports__.collectIssues;
 const __webpack_exports__getCssSelector = __webpack_exports__.getCssSelector;
 const __webpack_exports__getHtmlSnippet = __webpack_exports__.getHtmlSnippet;
 const __webpack_exports__performQualityAnalysis = __webpack_exports__.performQualityAnalysis;
-export { __webpack_exports__DEFAULT_SETTINGS as DEFAULT_SETTINGS, __webpack_exports__MAX_ISSUE_ELEMENTS as MAX_ISSUE_ELEMENTS, __webpack_exports__NESTED_SELECTOR_SEPARATOR as NESTED_SELECTOR_SEPARATOR, __webpack_exports__analyzeAccessibility as analyzeAccessibility, __webpack_exports__analyzePage as analyzePage, __webpack_exports__analyzePerformance as analyzePerformance, __webpack_exports__analyzeSEO as analyzeSEO, __webpack_exports__collectIssues as collectIssues, __webpack_exports__getCssSelector as getCssSelector, __webpack_exports__getHtmlSnippet as getHtmlSnippet, __webpack_exports__performQualityAnalysis as performQualityAnalysis };
+const __webpack_exports__resolveSelector = __webpack_exports__.resolveSelector;
+export { __webpack_exports__DEFAULT_SETTINGS as DEFAULT_SETTINGS, __webpack_exports__MAX_ISSUE_ELEMENTS as MAX_ISSUE_ELEMENTS, __webpack_exports__NESTED_SELECTOR_SEPARATOR as NESTED_SELECTOR_SEPARATOR, __webpack_exports__analyzeAccessibility as analyzeAccessibility, __webpack_exports__analyzePage as analyzePage, __webpack_exports__analyzePerformance as analyzePerformance, __webpack_exports__analyzeSEO as analyzeSEO, __webpack_exports__collectIssues as collectIssues, __webpack_exports__getCssSelector as getCssSelector, __webpack_exports__getHtmlSnippet as getHtmlSnippet, __webpack_exports__performQualityAnalysis as performQualityAnalysis, __webpack_exports__resolveSelector as resolveSelector };

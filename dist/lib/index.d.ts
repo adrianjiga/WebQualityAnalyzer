@@ -14,7 +14,7 @@ export { performQualityAnalysis } from './content/analyze';
 export { analyzeAccessibility } from './content/analyzers/accessibility';
 export { analyzeSEO } from './content/analyzers/seo';
 export { analyzePerformance } from './content/analyzers/performance';
-export { getCssSelector, getHtmlSnippet, MAX_ISSUE_ELEMENTS, NESTED_SELECTOR_SEPARATOR, } from './content/utils';
+export { getCssSelector, getHtmlSnippet, MAX_ISSUE_ELEMENTS, NESTED_SELECTOR_SEPARATOR, resolveSelector, } from './content/utils';
 export type { AnalysisResult, CategoryResult, Issue, IssueElement, PageMetrics, } from './content/types';
 export type { AnalyzerSettings, AccessibilitySettings, SeoSettings, PerformanceSettings, } from './shared/settings';
 export { DEFAULT_SETTINGS } from './shared/settings';
