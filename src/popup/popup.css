@@ -54,7 +54,8 @@ button {
   border: none;
   border-radius: 6px;
   cursor: pointer;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
   transition: background 0.15s;
 }
 button:hover:not(:disabled) {
@@ -87,7 +88,7 @@ button:disabled {
   text-align: center;
   cursor: pointer;
   border-bottom: 3px solid transparent;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--muted);
   transition:
@@ -99,6 +100,7 @@ button:disabled {
   cursor: pointer;
 }
 .tab.active {
+  font-weight: 600;
   border-bottom-color: var(--accent);
   color: var(--accent);
   background: var(--page);
@@ -134,7 +136,7 @@ button:disabled {
   color: var(--score);
 }
 .score-label {
-  font-size: 14px;
+  font-size: 15px;
 }
 .metric-card {
   background: var(--surface);
@@ -151,7 +153,7 @@ button:disabled {
 }
 .metric-title {
   font-weight: 600;
-  font-size: 14px;
+  font-size: 15px;
   color: var(--ink);
   margin-bottom: 15px;
 }
@@ -160,8 +162,8 @@ button:disabled {
   background: color-mix(in srgb, var(--score) 12%, var(--surface));
   padding: 2px 10px;
   border-radius: 12px;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 600;
   white-space: nowrap;
 }
 .issue-list {
@@ -176,7 +178,7 @@ button:disabled {
   border: 1px solid var(--border);
   border-left: 3px solid var(--bad);
   border-radius: 4px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink);
 }
 .issue-item--high {
@@ -214,10 +216,10 @@ details[open] > .issue-summary::before {
   padding: 8px 10px;
   background: var(--page);
   border-radius: 4px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .issue-detail-label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--muted);
   text-transform: uppercase;
@@ -231,7 +233,7 @@ details[open] > .issue-summary::before {
 .issue-selector,
 .issue-snippet {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink);
   word-break: break-all;
   background: var(--chip);
@@ -243,7 +245,7 @@ details[open] > .issue-summary::before {
   display: inline-block;
   padding: 1px 8px;
   border-radius: 10px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
   margin-top: 6px;
@@ -266,7 +268,7 @@ details[open] > .issue-summary::before {
   background: var(--page);
   border-left: 3px solid var(--border-strong);
   border-radius: 4px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink);
 }
 .loading {
@@ -301,7 +303,7 @@ details[open] > .issue-summary::before {
   margin-bottom: 12px;
 }
 .empty-state-text {
-  font-size: 14px;
+  font-size: 15px;
   color: var(--muted);
 }
 .empty-state-success {
@@ -309,7 +311,8 @@ details[open] > .issue-summary::before {
   font-weight: 600;
 }
 .metric-score-label {
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--muted);
 }
 .page-info {
@@ -320,7 +323,7 @@ details[open] > .issue-summary::before {
   border: 1px solid var(--border);
 }
 .page-url {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
   word-break: break-all;
 }
@@ -346,7 +349,7 @@ details[open] > .issue-summary::before {
   cursor: pointer;
   list-style: none;
   font-weight: 600;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink);
   user-select: none;
   padding-right: 58px;
@@ -382,7 +385,7 @@ details[open] > .settings-section-header::before {
   gap: 8px;
 }
 .settings-field label {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
   flex: 1;
 }
@@ -391,7 +394,7 @@ details[open] > .settings-section-header::before {
   padding: 5px 7px;
   border: 1px solid var(--border);
   border-radius: 4px;
-  font-size: 12px;
+  font-size: 13px;
   text-align: left;
   color: var(--ink);
   background: var(--surface);
@@ -466,7 +469,7 @@ details[open] > .settings-section-header::before {
 
 .issue-elements-note {
   margin-top: 8px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -479,7 +482,7 @@ details[open] > .settings-section-header::before {
   justify-content: space-between;
   gap: 12px;
   padding: 4px 0;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .measurement dt {
@@ -495,7 +498,8 @@ details[open] > .settings-section-header::before {
 .issue-locate {
   margin-top: 6px;
   padding: 3px 8px;
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--ink);
   background: var(--surface);
   border: 1px solid var(--border-strong);
@@ -514,7 +518,7 @@ details[open] > .settings-section-header::before {
 
 .page-restored-note {
   margin-top: 4px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 
