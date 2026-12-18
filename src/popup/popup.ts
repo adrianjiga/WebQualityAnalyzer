@@ -1,6 +1,6 @@
 // Popup script for WebQualityAnalyzer extension
 import './popup.css';
-import type { AnalysisResult, CategoryResult } from '../content/content';
+import type { AnalysisResult, CategoryResult, Issue } from '../content/content';
 import { browser } from '../shared/browser';
 import { escapeHtml, getScoreColor, exportResults } from './utils';
 import { loadSettings, saveSettings, resetSettings } from './settings';
@@ -172,11 +172,20 @@ function isAnalysisResult(value: unknown): value is AnalysisResult {
       typeof category.score === 'number' && Number.isFinite(category.score) &&
       Array.isArray(category.issues) &&
       category.issues.every((issue: unknown) =>
-        isRecord(issue) && typeof issue.type === 'string' &&
+        isRecord(issue) && typeof issue.ruleId === 'string' &&
+        typeof issue.type === 'string' &&
         typeof issue.message === 'string' &&
         ['high', 'medium', 'low'].includes(issue.severity as string) &&
         (issue.selector === undefined || typeof issue.selector === 'string') &&
-        (issue.htmlSnippet === undefined || typeof issue.htmlSnippet === 'string')
+        (issue.htmlSnippet === undefined || typeof issue.htmlSnippet === 'string') &&
+        (issue.count === undefined || typeof issue.count === 'number') &&
+        (issue.elements === undefined ||
+          (Array.isArray(issue.elements) &&
+            issue.elements.every((element: unknown) =>
+              isRecord(element) &&
+              typeof element.selector === 'string' &&
+              typeof element.htmlSnippet === 'string'
+            )))
       ) &&
       Array.isArray(category.suggestions) &&
       category.suggestions.every((suggestion: unknown) => typeof suggestion === 'string');
@@ -450,6 +459,30 @@ export function attachSettingsListeners(): void {
   }
 }
 
+function renderIssueElements(issue: Issue): string {
+  const elements =
+    issue.elements ??
+    (issue.selector || issue.htmlSnippet
+      ? [{ selector: issue.selector ?? '', htmlSnippet: issue.htmlSnippet ?? '' }]
+      : []);
+  const total = issue.count ?? elements.length;
+  const rows = elements
+    .map(
+      (element) => `
+        <li class="issue-element">
+          ${element.selector ? `<div class="issue-detail-label">CSS Selector</div><code class="issue-selector">${escapeHtml(element.selector)}</code>` : ''}
+          ${element.htmlSnippet ? `<div class="issue-detail-label">Element</div><code class="issue-snippet">${escapeHtml(element.htmlSnippet)}</code>` : ''}
+        </li>`
+    )
+    .join('');
+  if (!rows) return '';
+  const note =
+    total > elements.length
+      ? `<div class="issue-elements-note">Showing ${elements.length} of ${total} elements</div>`
+      : '';
+  return `<ol class="issue-elements">${rows}</ol>${note}`;
+}
+
 export function displayCategoryContent(
   container: HTMLDivElement,
   category: CategoryResult,
@@ -489,8 +522,7 @@ export function displayCategoryContent(
                   <span><strong>${escapeHtml(issue.type)}:</strong> ${escapeHtml(issue.message)}</span>
                 </summary>
                 <div class="issue-detail">
-                  ${issue.selector ? `<div class="issue-detail-label">CSS Selector</div><code class="issue-selector">${escapeHtml(issue.selector)}</code>` : ''}
-                  ${issue.htmlSnippet ? `<div class="issue-detail-label">Element</div><code class="issue-snippet">${escapeHtml(issue.htmlSnippet)}</code>` : ''}
+                  ${renderIssueElements(issue)}
                   <span class="severity-badge severity-badge--${escapeHtml(issue.severity)}">${escapeHtml(issue.severity)}</span>
                 </div>
               </details>

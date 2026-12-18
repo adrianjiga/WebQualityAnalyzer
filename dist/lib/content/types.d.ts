@@ -16,10 +16,17 @@ export interface CategoryResult {
     issues: Issue[];
     suggestions: string[];
 }
+export interface IssueElement {
+    selector: string;
+    htmlSnippet: string;
+}
 export interface Issue {
+    ruleId: string;
     type: string;
     message: string;
     severity: 'high' | 'medium' | 'low';
     selector?: string;
     htmlSnippet?: string;
+    count?: number;
+    elements?: IssueElement[];
 }

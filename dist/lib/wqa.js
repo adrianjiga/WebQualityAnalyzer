@@ -128,6 +128,7 @@ function analyzeAccessibility(settings = _shared_settings__WEBPACK_IMPORTED_MODU
     let score = 100;
     if (!document.documentElement.getAttribute('lang')?.trim()) {
         issues.push({
+            ruleId: 'html-lang',
             type: 'Document Language',
             message: 'Page does not declare a language',
             severity: 'high',
@@ -144,13 +145,12 @@ function analyzeAccessibility(settings = _shared_settings__WEBPACK_IMPORTED_MODU
         !(img.tagName === 'INPUT' && img.title.trim()) &&
         isExposed(img));
     if (imagesWithoutAlt.length > 0) {
-        const firstImg = imagesWithoutAlt[0];
         issues.push({
+            ruleId: 'image-alt',
             type: 'Missing Alt Text',
             message: `${imagesWithoutAlt.length} images missing alt text`,
             severity: 'high',
-            selector: firstImg ? (0,_utils__WEBPACK_IMPORTED_MODULE_0__.getCssSelector)(firstImg) : undefined,
-            htmlSnippet: firstImg ? (0,_utils__WEBPACK_IMPORTED_MODULE_0__.getHtmlSnippet)(firstImg) : undefined,
+            ...(0,_utils__WEBPACK_IMPORTED_MODULE_0__.describeElements)(imagesWithoutAlt),
         });
         suggestions.push('Add descriptive alt text to all images for screen readers');
         score -= Math.min(settings.missingAltCap, imagesWithoutAlt.length * settings.missingAltDeduction);
@@ -170,19 +170,19 @@ function analyzeAccessibility(settings = _shared_settings__WEBPACK_IMPORTED_MODU
         return isExposed(input);
     });
     if (inputsWithoutLabels.length > 0) {
-        const firstInput = inputsWithoutLabels[0];
         issues.push({
+            ruleId: 'label',
             type: 'Form Accessibility',
             message: `${inputsWithoutLabels.length} form inputs without labels`,
             severity: 'high',
-            selector: firstInput ? (0,_utils__WEBPACK_IMPORTED_MODULE_0__.getCssSelector)(firstInput) : undefined,
-            htmlSnippet: firstInput ? (0,_utils__WEBPACK_IMPORTED_MODULE_0__.getHtmlSnippet)(firstInput) : undefined,
+            ...(0,_utils__WEBPACK_IMPORTED_MODULE_0__.describeElements)(inputsWithoutLabels),
         });
         suggestions.push('Add labels or aria-label attributes to all form inputs');
         score -= Math.min(settings.unlabelledInputCap, inputsWithoutLabels.length * settings.unlabelledInputDeduction);
     }
     const emptyControls = [
         [
+            'link-name',
             'Empty Links',
             'links have no text or accessible name',
             'Give every link text, or an aria-label when it only contains an icon',
@@ -191,6 +191,7 @@ function analyzeAccessibility(settings = _shared_settings__WEBPACK_IMPORTED_MODU
             settings.emptyLinkCap,
         ],
         [
+            'button-name',
             'Empty Buttons',
             'buttons have no text or accessible name',
             'Give every button text, or an aria-label when it only contains an icon',
@@ -199,16 +200,15 @@ function analyzeAccessibility(settings = _shared_settings__WEBPACK_IMPORTED_MODU
             settings.emptyButtonCap,
         ],
     ];
-    for (const [type, description, suggestion, elements, deduction, cap] of emptyControls) {
-        const first = elements[0];
-        if (!first)
+    for (const [ruleId, type, description, suggestion, elements, deduction, cap] of emptyControls) {
+        if (elements.length === 0)
             continue;
         issues.push({
+            ruleId,
             type,
             message: `${elements.length} ${description}`,
             severity: 'high',
-            selector: (0,_utils__WEBPACK_IMPORTED_MODULE_0__.getCssSelector)(first),
-            htmlSnippet: (0,_utils__WEBPACK_IMPORTED_MODULE_0__.getHtmlSnippet)(first),
+            ...(0,_utils__WEBPACK_IMPORTED_MODULE_0__.describeElements)(elements),
         });
         suggestions.push(suggestion);
         score -= Math.min(cap, elements.length * deduction);
@@ -222,23 +222,14 @@ function analyzeAccessibility(settings = _shared_settings__WEBPACK_IMPORTED_MODU
     const headings = document.querySelectorAll('h1, h2, h3, h4, h5, h6');
     if (headings.length > 0) {
         const headingLevels = Array.from(headings).map(h => parseInt(h.tagName.charAt(1)));
-        let previousLevel = headingLevels[0] ?? 0;
-        let hasSkippedLevel = false;
-        let firstSkippedHeading = null;
-        headingLevels.slice(1).forEach((level, offset) => {
-            if (level > previousLevel + 1 && !firstSkippedHeading) {
-                hasSkippedLevel = true;
-                firstSkippedHeading = headings[offset + 1] ?? null;
-            }
-            previousLevel = level;
-        });
-        if (hasSkippedLevel) {
+        const skippedHeadings = Array.from(headings).filter((_, index) => index > 0 && headingLevels[index] > headingLevels[index - 1] + 1);
+        if (skippedHeadings.length > 0) {
             issues.push({
+                ruleId: 'heading-order',
                 type: 'Heading Hierarchy',
                 message: 'Heading levels are not in proper order',
                 severity: 'medium',
-                selector: firstSkippedHeading ? (0,_utils__WEBPACK_IMPORTED_MODULE_0__.getCssSelector)(firstSkippedHeading) : undefined,
-                htmlSnippet: firstSkippedHeading ? (0,_utils__WEBPACK_IMPORTED_MODULE_0__.getHtmlSnippet)(firstSkippedHeading) : undefined,
+                ...(0,_utils__WEBPACK_IMPORTED_MODULE_0__.describeElements)(skippedHeadings),
             });
             suggestions.push('Use heading levels in sequential order (h1, h2, h3, etc.)');
             score -= settings.headingHierarchyDeduction;
@@ -254,11 +245,14 @@ function analyzeAccessibility(settings = _shared_settings__WEBPACK_IMPORTED_MODU
 
 __webpack_require__.r(__webpack_exports__);
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   MAX_ISSUE_ELEMENTS: () => (/* binding */ MAX_ISSUE_ELEMENTS),
+/* harmony export */   describeElements: () => (/* binding */ describeElements),
 /* harmony export */   escapeCssIdentifier: () => (/* binding */ escapeCssIdentifier),
 /* harmony export */   getCssSelector: () => (/* binding */ getCssSelector),
 /* harmony export */   getHtmlSnippet: () => (/* binding */ getHtmlSnippet),
 /* harmony export */   isRendered: () => (/* binding */ isRendered)
 /* harmony export */ });
+const MAX_ISSUE_ELEMENTS = 25;
 function getCssSelector(el) {
     const parts = [];
     let current = el;
@@ -320,6 +314,18 @@ function isRendered(el) {
             return false;
     }
     return getComputedStyle(el).visibility !== 'hidden';
+}
+function describeElements(elements) {
+    const described = elements.slice(0, MAX_ISSUE_ELEMENTS).map((el) => ({
+        selector: getCssSelector(el),
+        htmlSnippet: getHtmlSnippet(el),
+    }));
+    return {
+        count: elements.length,
+        elements: described,
+        selector: described[0]?.selector,
+        htmlSnippet: described[0]?.htmlSnippet,
+    };
 }
 
 
@@ -473,6 +479,7 @@ function analyzeSEO(settings = _shared_settings__WEBPACK_IMPORTED_MODULE_1__.DEF
     const title = document.title.trim();
     if (!title) {
         issues.push({
+            ruleId: 'title-missing',
             type: 'Page Title',
             message: 'Page has no title',
             severity: 'high'
@@ -482,6 +489,7 @@ function analyzeSEO(settings = _shared_settings__WEBPACK_IMPORTED_MODULE_1__.DEF
     }
     else if (title.length < settings.titleMinLength) {
         issues.push({
+            ruleId: 'title-too-short',
             type: 'Page Title',
             message: 'Page title is too short',
             severity: 'medium'
@@ -491,6 +499,7 @@ function analyzeSEO(settings = _shared_settings__WEBPACK_IMPORTED_MODULE_1__.DEF
     }
     else if (title.length > settings.titleMaxLength) {
         issues.push({
+            ruleId: 'title-too-long',
             type: 'Page Title',
             message: 'Page title is too long',
             severity: 'low'
@@ -502,6 +511,7 @@ function analyzeSEO(settings = _shared_settings__WEBPACK_IMPORTED_MODULE_1__.DEF
     const metaDescription = document.querySelector('meta[name="description"]');
     if (!metaDescription || !metaDescription.getAttribute('content')?.trim()) {
         issues.push({
+            ruleId: 'meta-description-missing',
             type: 'Meta Description',
             message: 'Missing meta description',
             severity: 'high'
@@ -513,6 +523,7 @@ function analyzeSEO(settings = _shared_settings__WEBPACK_IMPORTED_MODULE_1__.DEF
         const content = metaDescription.getAttribute('content')?.trim() || '';
         if (content.length < settings.metaDescMinLength) {
             issues.push({
+                ruleId: 'meta-description-too-short',
                 type: 'Meta Description',
                 message: 'Meta description is too short',
                 severity: 'medium'
@@ -522,6 +533,7 @@ function analyzeSEO(settings = _shared_settings__WEBPACK_IMPORTED_MODULE_1__.DEF
         }
         else if (content.length > settings.metaDescMaxLength) {
             issues.push({
+                ruleId: 'meta-description-too-long',
                 type: 'Meta Description',
                 message: 'Meta description is too long',
                 severity: 'low'
@@ -535,6 +547,7 @@ function analyzeSEO(settings = _shared_settings__WEBPACK_IMPORTED_MODULE_1__.DEF
     const h1Count = h1Elements.length;
     if (h1Count === 0) {
         issues.push({
+            ruleId: 'h1-missing',
             type: 'H1 Heading',
             message: 'No H1 heading found',
             severity: 'high'
@@ -543,13 +556,12 @@ function analyzeSEO(settings = _shared_settings__WEBPACK_IMPORTED_MODULE_1__.DEF
         score -= settings.noH1Deduction;
     }
     else if (h1Count > 1) {
-        const firstH1 = h1Elements[0];
         issues.push({
+            ruleId: 'h1-multiple',
             type: 'H1 Heading',
             message: `Multiple H1 headings found (${h1Count})`,
             severity: 'medium',
-            selector: firstH1 ? (0,_utils__WEBPACK_IMPORTED_MODULE_0__.getCssSelector)(firstH1) : undefined,
-            htmlSnippet: firstH1 ? (0,_utils__WEBPACK_IMPORTED_MODULE_0__.getHtmlSnippet)(firstH1) : undefined,
+            ...(0,_utils__WEBPACK_IMPORTED_MODULE_0__.describeElements)(Array.from(h1Elements)),
         });
         suggestions.push('Use only one H1 heading per page');
         score -= settings.multipleH1Deduction;
@@ -557,6 +569,7 @@ function analyzeSEO(settings = _shared_settings__WEBPACK_IMPORTED_MODULE_1__.DEF
     const blockedFromIndexing = Array.from(document.querySelectorAll('meta[name="robots" i], meta[name="googlebot" i]')).some((meta) => /\b(noindex|none)\b/i.test(meta.getAttribute('content') ?? ''));
     if (blockedFromIndexing) {
         issues.push({
+            ruleId: 'noindex',
             type: 'Indexing',
             message: 'Page is blocked from indexing by a robots meta tag',
             severity: 'high',
@@ -566,6 +579,7 @@ function analyzeSEO(settings = _shared_settings__WEBPACK_IMPORTED_MODULE_1__.DEF
     }
     if (!document.querySelector('meta[name="viewport" i]')?.getAttribute('content')?.trim()) {
         issues.push({
+            ruleId: 'viewport',
             type: 'Viewport',
             message: 'Missing viewport meta tag',
             severity: 'medium',
@@ -578,14 +592,13 @@ function analyzeSEO(settings = _shared_settings__WEBPACK_IMPORTED_MODULE_1__.DEF
         .replace(/[^\p{L}\p{N}\s]/gu, '')
         .replace(/\s+/g, ' ')
         .trim()));
-    const firstVagueLink = vagueLinks[0];
-    if (firstVagueLink) {
+    if (vagueLinks.length > 0) {
         issues.push({
+            ruleId: 'link-text',
             type: 'Link Text',
             message: `${vagueLinks.length} links have non-descriptive text`,
             severity: 'low',
-            selector: (0,_utils__WEBPACK_IMPORTED_MODULE_0__.getCssSelector)(firstVagueLink),
-            htmlSnippet: (0,_utils__WEBPACK_IMPORTED_MODULE_0__.getHtmlSnippet)(firstVagueLink),
+            ...(0,_utils__WEBPACK_IMPORTED_MODULE_0__.describeElements)(vagueLinks),
         });
         suggestions.push('Replace link text such as "click here" or "read more" with text that describes the destination');
         score -= Math.min(settings.vagueLinkCap, vagueLinks.length * settings.vagueLinkDeduction);
@@ -628,13 +641,12 @@ function analyzePerformance(settings = _shared_settings__WEBPACK_IMPORTED_MODULE
     });
     const imagesWithUnknownDimensions = Array.from(images).filter((img) => img.naturalWidth === 0 || img.naturalHeight === 0);
     if (largeImages.length > 0) {
-        const firstLarge = largeImages[0];
         issues.push({
+            ruleId: 'image-size',
             type: 'Image Optimization',
             message: `${largeImages.length} images larger than ${settings.imageMaxWidth}x${settings.imageMaxHeight}`,
             severity: 'medium',
-            selector: firstLarge ? (0,_utils__WEBPACK_IMPORTED_MODULE_0__.getCssSelector)(firstLarge) : undefined,
-            htmlSnippet: firstLarge ? (0,_utils__WEBPACK_IMPORTED_MODULE_0__.getHtmlSnippet)(firstLarge) : undefined,
+            ...(0,_utils__WEBPACK_IMPORTED_MODULE_0__.describeElements)(largeImages),
         });
         suggestions.push('Optimize large images and use appropriate formats (WebP, AVIF)');
         score -= Math.min(settings.largeImageCap, largeImages.length * settings.largeImageDeduction);
@@ -647,9 +659,11 @@ function analyzePerformance(settings = _shared_settings__WEBPACK_IMPORTED_MODULE
         img.getBoundingClientRect().top + window.scrollY >= window.innerHeight);
     if (imagesWithoutLoading.length > settings.lazyLoadThreshold) {
         issues.push({
+            ruleId: 'lazy-loading',
             type: 'Lazy Loading',
             message: `${imagesWithoutLoading.length} images below the fold without lazy loading`,
-            severity: 'low'
+            severity: 'low',
+            ...(0,_utils__WEBPACK_IMPORTED_MODULE_0__.describeElements)(imagesWithoutLoading),
         });
         suggestions.push('Add loading="lazy" to images below the fold');
         score -= settings.lazyLoadDeduction;
@@ -675,6 +689,7 @@ function analyzePerformance(settings = _shared_settings__WEBPACK_IMPORTED_MODULE
     const totalExternal = externalResources.size;
     if (totalExternal > settings.externalResourcesThreshold) {
         issues.push({
+            ruleId: 'external-resources',
             type: 'External Resources',
             message: `${totalExternal} external resources detected`,
             severity: 'medium'
@@ -687,9 +702,11 @@ function analyzePerformance(settings = _shared_settings__WEBPACK_IMPORTED_MODULE
     const elementsWithInlineStyles = document.querySelectorAll('[style]');
     if (elementsWithInlineStyles.length > settings.inlineStylesThreshold) {
         issues.push({
+            ruleId: 'inline-styles',
             type: 'Inline Styles',
             message: `${elementsWithInlineStyles.length} elements with inline styles`,
-            severity: 'low'
+            severity: 'low',
+            ...(0,_utils__WEBPACK_IMPORTED_MODULE_0__.describeElements)(Array.from(elementsWithInlineStyles)),
         });
         suggestions.push('Move inline styles to CSS files for better caching');
         score -= settings.inlineStylesDeduction;
@@ -712,9 +729,11 @@ function analyzePerformance(settings = _shared_settings__WEBPACK_IMPORTED_MODULE
         !/\b(noopener|noreferrer)\b/i.test(link.getAttribute('rel') ?? ''));
     if (externalLinksWithoutRel.length > 0) {
         issues.push({
+            ruleId: 'external-links',
             type: 'External Links',
             message: `${externalLinksWithoutRel.length} external links open a new tab without rel="noopener"`,
-            severity: 'low'
+            severity: 'low',
+            ...(0,_utils__WEBPACK_IMPORTED_MODULE_0__.describeElements)(externalLinksWithoutRel),
         });
         suggestions.push('Add rel="noopener noreferrer" to external links that open in a new tab');
         score -= Math.min(settings.externalLinksDeductionCap, externalLinksWithoutRel.length * settings.externalLinkDeduction);
@@ -777,6 +796,7 @@ let __webpack_exports__ = {};
 __webpack_require__.r(__webpack_exports__);
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
 /* harmony export */   DEFAULT_SETTINGS: () => (/* reexport safe */ _shared_settings__WEBPACK_IMPORTED_MODULE_5__.DEFAULT_SETTINGS),
+/* harmony export */   MAX_ISSUE_ELEMENTS: () => (/* reexport safe */ _content_utils__WEBPACK_IMPORTED_MODULE_4__.MAX_ISSUE_ELEMENTS),
 /* harmony export */   analyzeAccessibility: () => (/* reexport safe */ _content_analyzers_accessibility__WEBPACK_IMPORTED_MODULE_1__.analyzeAccessibility),
 /* harmony export */   analyzePage: () => (/* binding */ analyzePage),
 /* harmony export */   analyzePerformance: () => (/* reexport safe */ _content_analyzers_performance__WEBPACK_IMPORTED_MODULE_3__.analyzePerformance),

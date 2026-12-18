@@ -20,7 +20,7 @@ export function buildResult(overrides: Partial<AnalysisResult> = {}): AnalysisRe
     categories: {
       accessibility: buildCategory(90, [], ['Check focus styles']),
       seo: buildCategory(80, [
-        { type: 'Page Title', message: 'Title too short', severity: 'medium' },
+        { ruleId: 'test-rule', type: 'Page Title', message: 'Title too short', severity: 'medium' },
       ]),
       performance: buildCategory(85, [], ['Use a CDN']),
     },

@@ -1,5 +1,5 @@
 import type { CategoryResult, Issue } from '../types';
-import { getCssSelector, getHtmlSnippet } from '../utils';
+import { describeElements } from '../utils';
 import { SeoSettings, DEFAULT_SETTINGS } from '../../shared/settings';
 
 const VAGUE_LINK_TEXT = new Set([
@@ -30,6 +30,7 @@ export function analyzeSEO(
   const title = document.title.trim();
   if (!title) {
     issues.push({
+      ruleId: 'title-missing',
       type: 'Page Title',
       message: 'Page has no title',
       severity: 'high'
@@ -38,6 +39,7 @@ export function analyzeSEO(
     score -= settings.noTitleDeduction;
   } else if (title.length < settings.titleMinLength) {
     issues.push({
+      ruleId: 'title-too-short',
       type: 'Page Title',
       message: 'Page title is too short',
       severity: 'medium'
@@ -46,6 +48,7 @@ export function analyzeSEO(
     score -= settings.shortTitleDeduction;
   } else if (title.length > settings.titleMaxLength) {
     issues.push({
+      ruleId: 'title-too-long',
       type: 'Page Title',
       message: 'Page title is too long',
       severity: 'low'
@@ -58,6 +61,7 @@ export function analyzeSEO(
   const metaDescription = document.querySelector('meta[name="description"]');
   if (!metaDescription || !metaDescription.getAttribute('content')?.trim()) {
     issues.push({
+      ruleId: 'meta-description-missing',
       type: 'Meta Description',
       message: 'Missing meta description',
       severity: 'high'
@@ -68,6 +72,7 @@ export function analyzeSEO(
     const content = metaDescription.getAttribute('content')?.trim() || '';
     if (content.length < settings.metaDescMinLength) {
       issues.push({
+        ruleId: 'meta-description-too-short',
         type: 'Meta Description',
         message: 'Meta description is too short',
         severity: 'medium'
@@ -76,6 +81,7 @@ export function analyzeSEO(
       score -= settings.shortMetaDescDeduction;
     } else if (content.length > settings.metaDescMaxLength) {
       issues.push({
+        ruleId: 'meta-description-too-long',
         type: 'Meta Description',
         message: 'Meta description is too long',
         severity: 'low'
@@ -90,6 +96,7 @@ export function analyzeSEO(
   const h1Count = h1Elements.length;
   if (h1Count === 0) {
     issues.push({
+      ruleId: 'h1-missing',
       type: 'H1 Heading',
       message: 'No H1 heading found',
       severity: 'high'
@@ -97,13 +104,12 @@ export function analyzeSEO(
     suggestions.push('Add a main H1 heading to improve SEO and accessibility');
     score -= settings.noH1Deduction;
   } else if (h1Count > 1) {
-    const firstH1 = h1Elements[0];
     issues.push({
+      ruleId: 'h1-multiple',
       type: 'H1 Heading',
       message: `Multiple H1 headings found (${h1Count})`,
       severity: 'medium',
-      selector: firstH1 ? getCssSelector(firstH1) : undefined,
-      htmlSnippet: firstH1 ? getHtmlSnippet(firstH1) : undefined,
+      ...describeElements(Array.from(h1Elements)),
     });
     suggestions.push('Use only one H1 heading per page');
     score -= settings.multipleH1Deduction;
@@ -116,6 +122,7 @@ export function analyzeSEO(
   );
   if (blockedFromIndexing) {
     issues.push({
+      ruleId: 'noindex',
       type: 'Indexing',
       message: 'Page is blocked from indexing by a robots meta tag',
       severity: 'high',
@@ -126,6 +133,7 @@ export function analyzeSEO(
 
   if (!document.querySelector('meta[name="viewport" i]')?.getAttribute('content')?.trim()) {
     issues.push({
+      ruleId: 'viewport',
       type: 'Viewport',
       message: 'Missing viewport meta tag',
       severity: 'medium',
@@ -144,14 +152,13 @@ export function analyzeSEO(
           .trim()
       )
   );
-  const firstVagueLink = vagueLinks[0];
-  if (firstVagueLink) {
+  if (vagueLinks.length > 0) {
     issues.push({
+      ruleId: 'link-text',
       type: 'Link Text',
       message: `${vagueLinks.length} links have non-descriptive text`,
       severity: 'low',
-      selector: getCssSelector(firstVagueLink),
-      htmlSnippet: getHtmlSnippet(firstVagueLink),
+      ...describeElements(vagueLinks),
     });
     suggestions.push('Replace link text such as "click here" or "read more" with text that describes the destination');
     score -= Math.min(settings.vagueLinkCap, vagueLinks.length * settings.vagueLinkDeduction);

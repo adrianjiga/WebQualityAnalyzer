@@ -318,6 +318,67 @@ describe('runAnalysis', () => {
     expect(document.getElementById('export-btn')?.hasAttribute('disabled')).toBe(true);
   });
 
+  it.each([
+    ['an issue without a rule id', { type: 'T', message: 'm', severity: 'high' }],
+    [
+      'a malformed element list',
+      { ruleId: 'r', type: 'T', message: 'm', severity: 'high', elements: [{ selector: 1 }] },
+    ],
+    [
+      'a non-numeric count',
+      { ruleId: 'r', type: 'T', message: 'm', severity: 'high', count: 'many' },
+    ],
+  ])('rejects a response containing %s', async (_name, issue) => {
+    (chrome.tabs.query as jest.Mock).mockResolvedValueOnce([
+      { id: 1, url: 'https://example.com' },
+    ]);
+    const result = buildResult();
+    mockAnalysisResponse({
+      ...result,
+      categories: {
+        ...result.categories,
+        seo: { score: 50, issues: [issue], suggestions: [] },
+      },
+    });
+
+    await runAnalysis();
+
+    expect(document.getElementById('overview-tab')?.textContent).toContain(
+      'analysis response was invalid'
+    );
+  });
+
+  it('accepts a response whose issues list their elements', async () => {
+    (chrome.tabs.query as jest.Mock).mockResolvedValueOnce([
+      { id: 1, url: 'https://example.com' },
+    ]);
+    const result = buildResult();
+    mockAnalysisResponse({
+      ...result,
+      categories: {
+        ...result.categories,
+        seo: {
+          score: 50,
+          issues: [
+            {
+              ruleId: 'link-text',
+              type: 'Link Text',
+              message: '1 links have non-descriptive text',
+              severity: 'low',
+              count: 1,
+              elements: [{ selector: 'a', htmlSnippet: '<a>here</a>' }],
+            },
+          ],
+          suggestions: [],
+        },
+      },
+    });
+
+    await runAnalysis();
+
+    expect(document.querySelectorAll('#seo-tab .issue-element')).toHaveLength(1);
+  });
+
   it('does not retain or export a previous result after a later failure', async () => {
     (chrome.tabs.query as jest.Mock)
       .mockResolvedValueOnce([{ id: 1, url: 'https://example.com/first' }])

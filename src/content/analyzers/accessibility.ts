@@ -1,5 +1,5 @@
 import type { CategoryResult, Issue } from '../types';
-import { getCssSelector, getHtmlSnippet, isRendered } from '../utils';
+import { describeElements, isRendered } from '../utils';
 import {
   AccessibilitySettings,
   DEFAULT_SETTINGS,
@@ -67,6 +67,7 @@ export function analyzeAccessibility(
 
   if (!document.documentElement.getAttribute('lang')?.trim()) {
     issues.push({
+      ruleId: 'html-lang',
       type: 'Document Language',
       message: 'Page does not declare a language',
       severity: 'high',
@@ -89,13 +90,12 @@ export function analyzeAccessibility(
       isExposed(img)
   );
   if (imagesWithoutAlt.length > 0) {
-    const firstImg = imagesWithoutAlt[0];
     issues.push({
+      ruleId: 'image-alt',
       type: 'Missing Alt Text',
       message: `${imagesWithoutAlt.length} images missing alt text`,
       severity: 'high',
-      selector: firstImg ? getCssSelector(firstImg) : undefined,
-      htmlSnippet: firstImg ? getHtmlSnippet(firstImg) : undefined,
+      ...describeElements(imagesWithoutAlt),
     });
     suggestions.push('Add descriptive alt text to all images for screen readers');
     score -= Math.min(settings.missingAltCap, imagesWithoutAlt.length * settings.missingAltDeduction);
@@ -118,20 +118,20 @@ export function analyzeAccessibility(
     return isExposed(input);
   });
   if (inputsWithoutLabels.length > 0) {
-    const firstInput = inputsWithoutLabels[0] as Element;
     issues.push({
+      ruleId: 'label',
       type: 'Form Accessibility',
       message: `${inputsWithoutLabels.length} form inputs without labels`,
       severity: 'high',
-      selector: firstInput ? getCssSelector(firstInput) : undefined,
-      htmlSnippet: firstInput ? getHtmlSnippet(firstInput) : undefined,
+      ...describeElements(inputsWithoutLabels),
     });
     suggestions.push('Add labels or aria-label attributes to all form inputs');
     score -= Math.min(settings.unlabelledInputCap, inputsWithoutLabels.length * settings.unlabelledInputDeduction);
   }
 
-  const emptyControls: Array<[string, string, string, Element[], number, number]> = [
+  const emptyControls: Array<[string, string, string, string, Element[], number, number]> = [
     [
+      'link-name',
       'Empty Links',
       'links have no text or accessible name',
       'Give every link text, or an aria-label when it only contains an icon',
@@ -142,6 +142,7 @@ export function analyzeAccessibility(
       settings.emptyLinkCap,
     ],
     [
+      'button-name',
       'Empty Buttons',
       'buttons have no text or accessible name',
       'Give every button text, or an aria-label when it only contains an icon',
@@ -152,15 +153,14 @@ export function analyzeAccessibility(
       settings.emptyButtonCap,
     ],
   ];
-  for (const [type, description, suggestion, elements, deduction, cap] of emptyControls) {
-    const first = elements[0];
-    if (!first) continue;
+  for (const [ruleId, type, description, suggestion, elements, deduction, cap] of emptyControls) {
+    if (elements.length === 0) continue;
     issues.push({
+      ruleId,
       type,
       message: `${elements.length} ${description}`,
       severity: 'high',
-      selector: getCssSelector(first),
-      htmlSnippet: getHtmlSnippet(first),
+      ...describeElements(elements),
     });
     suggestions.push(suggestion);
     score -= Math.min(cap, elements.length * deduction);
@@ -178,25 +178,18 @@ export function analyzeAccessibility(
   const headings = document.querySelectorAll('h1, h2, h3, h4, h5, h6');
   if (headings.length > 0) {
     const headingLevels = Array.from(headings).map(h => parseInt(h.tagName.charAt(1)));
-    let previousLevel = headingLevels[0] ?? 0;
-    let hasSkippedLevel = false;
-    let firstSkippedHeading: Element | null = null;
+    const skippedHeadings = Array.from(headings).filter(
+      (_, index) =>
+        index > 0 && headingLevels[index] > headingLevels[index - 1] + 1
+    );
 
-    headingLevels.slice(1).forEach((level, offset) => {
-      if (level > previousLevel + 1 && !firstSkippedHeading) {
-        hasSkippedLevel = true;
-        firstSkippedHeading = headings[offset + 1] ?? null;
-      }
-      previousLevel = level;
-    });
-
-    if (hasSkippedLevel) {
+    if (skippedHeadings.length > 0) {
       issues.push({
+        ruleId: 'heading-order',
         type: 'Heading Hierarchy',
         message: 'Heading levels are not in proper order',
         severity: 'medium',
-        selector: firstSkippedHeading ? getCssSelector(firstSkippedHeading) : undefined,
-        htmlSnippet: firstSkippedHeading ? getHtmlSnippet(firstSkippedHeading) : undefined,
+        ...describeElements(skippedHeadings),
       });
       suggestions.push('Use heading levels in sequential order (h1, h2, h3, etc.)');
       score -= settings.headingHierarchyDeduction;

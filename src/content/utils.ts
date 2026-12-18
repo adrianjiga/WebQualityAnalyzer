@@ -1,3 +1,7 @@
+import type { Issue } from './types';
+
+export const MAX_ISSUE_ELEMENTS = 25;
+
 export function getCssSelector(el: Element): string {
   const parts: string[] = [];
   let current: Element | null = el;
@@ -66,4 +70,19 @@ export function isRendered(el: Element): boolean {
     if (getComputedStyle(current).display === 'none') return false;
   }
   return getComputedStyle(el).visibility !== 'hidden';
+}
+
+export function describeElements(
+  elements: Element[]
+): Pick<Issue, 'count' | 'elements' | 'selector' | 'htmlSnippet'> {
+  const described = elements.slice(0, MAX_ISSUE_ELEMENTS).map((el) => ({
+    selector: getCssSelector(el),
+    htmlSnippet: getHtmlSnippet(el),
+  }));
+  return {
+    count: elements.length,
+    elements: described,
+    selector: described[0]?.selector,
+    htmlSnippet: described[0]?.htmlSnippet,
+  };
 }

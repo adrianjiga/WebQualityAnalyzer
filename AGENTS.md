@@ -103,13 +103,23 @@ export interface CategoryResult {
 }
 
 export interface Issue {
-  type: string; // e.g. 'Missing Alt Text', 'Page Title'
+  ruleId: string; // stable identifier, e.g. 'image-alt', 'title-too-short'
+  type: string; // display name, e.g. 'Missing Alt Text', 'Page Title'
   message: string;
   severity: 'high' | 'medium' | 'low';
-  selector?: string;     // CSS path built by getCssSelector()
-  htmlSnippet?: string;  // outer HTML snippet built by getHtmlSnippet()
+  count?: number;            // total offending elements
+  elements?: IssueElement[]; // first MAX_ISSUE_ELEMENTS (25) of them
+  selector?: string;         // elements[0].selector
+  htmlSnippet?: string;      // elements[0].htmlSnippet
+}
+
+export interface IssueElement {
+  selector: string;    // CSS path built by getCssSelector()
+  htmlSnippet: string; // outer HTML snippet built by getHtmlSnippet()
 }
 ```
+
+`ruleId` is the contract for consumers: assert on it, not on `type` or `message`, which are display text and may be reworded. Renaming a `ruleId` is a breaking change; `tests/unit/issue.elements.test.ts` pins the full list. Element-level issues are built with `describeElements(elements)` from `utils.ts`, which fills `count`, `elements`, `selector` and `htmlSnippet` together; page-level issues (title, viewport, `noindex`, …) carry none of them.
 
 Other bundles consume them with zero runtime cost via `import type { AnalysisResult, CategoryResult } from '../content/content'` — types are erased before bundling.
 
@@ -117,7 +127,7 @@ Other bundles consume them with zero runtime cost via `import type { AnalysisRes
 
 The analyzers depend on nothing but `document` and `window.location`, so the extension is one consumer of them rather than their owner. `src/index.ts` exposes them to anything else with a DOM — a browser test, a CI script, or a console session.
 
-Public surface: `analyzePage(overrides?)`, `collectIssues(result)`, `performQualityAnalysis(settings)`, the three analyzers, `getCssSelector`/`getHtmlSnippet`, `DEFAULT_SETTINGS`, and all types.
+Public surface: `analyzePage(overrides?)`, `collectIssues(result)`, `performQualityAnalysis(settings)`, the three analyzers, `getCssSelector`/`getHtmlSnippet`, `MAX_ISSUE_ELEMENTS`, `DEFAULT_SETTINGS`, and all types.
 
 - `analyzePage` merges a **partial** override per category over `DEFAULT_SETTINGS`, so `{ seo: { enabled: false } }` disables SEO without disturbing any other threshold. It must not mutate `DEFAULT_SETTINGS` — there is a test pinning that.
 - A **disabled category is reported as 100 with no issues**, but is excluded from the overall average. If all categories are disabled, the overall score is 100; consumers should check whether categories were enabled before interpreting that score.
@@ -183,6 +193,7 @@ Actions are pinned to commit SHAs for supply-chain security. Dependabot is confi
 | `tests/unit/popup.ui.test.ts`              | `updatePageInfo`, `getScoreColor`, score color thresholds                                                           |
 | `tests/unit/background.test.ts`            | `browser.runtime.onInstalled` registration and callback                                                             |
 | `tests/unit/settings.storage.test.ts`      | `loadSettings`, `saveSettings`, `resetSettings` — empty storage → defaults, partial merge, save, reset             |
+| `tests/unit/issue.elements.test.ts`        | The full list of `ruleId`s, `count`/`elements` on element-level issues, the `MAX_ISSUE_ELEMENTS` cap, and the popup's per-element rows and "Showing N of M" note |
 | `tests/unit/settings.deductions.test.ts`   | Every deduction setting changes the score; every numeric setting has limits and a labelled popup input with matching bounds; stored settings that predate a setting load with its default |
 | `tests/unit/settings.ui.test.ts`           | `populateSettingsUI`, `collectSettings`, `attachSettingsListeners` — populate, collect, auto-save on change, toggle disabled state, stopPropagation on toggle click, reset button |
 | `tests/helpers/helpers.ts`                 | Shared DOM helpers for content tests: `appendImg`, `appendInput`, `appendHeading`, `appendMeta`, `appendViewport`, `appendLink`, `appendH1`, `addImageWithDimensions`, `appendImgs`, `appendSpansWithStyle`, `appendExternalScripts`, `appendExternalLinks`, `appendExternalAnchors`, `placeImagesAt` |

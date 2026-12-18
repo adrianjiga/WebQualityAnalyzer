@@ -435,3 +435,21 @@ details[open] > .settings-section-header::before {
   width: 100%;
   margin-top: 2px;
 }
+
+.issue-elements {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.issue-element + .issue-element {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.issue-elements-note {
+  margin-top: 8px;
+  font-size: 11px;
+  color: #6b7280;
+}
