@@ -60,18 +60,14 @@ for (const browser of ['chrome', 'firefox']) {
   ) {
     throw new Error('firefox manifest does not declare data collection');
   }
-  const backgroundScripts = manifest.background?.service_worker
-    ? [manifest.background.service_worker]
-    : manifest.background?.scripts;
-  if (!Array.isArray(backgroundScripts) || backgroundScripts.length === 0) {
-    throw new Error(`${browser} manifest has no background script`);
+  if (manifest.background) {
+    throw new Error(`${browser} manifest must not declare a background script`);
   }
 
   for (const file of [
     'popup.html',
     'popup.bundle.js',
     'content.bundle.js',
-    ...backgroundScripts,
     ...Object.values(manifest.icons ?? {}),
     ...Object.values(manifest.action?.default_icon ?? {}),
   ]) {

@@ -93,13 +93,13 @@ export default (env) => {
   return {
     mode: 'development',
     entry: {
-      background: './src/background/background.ts',
       popup: './src/popup/popup.ts',
       content: './src/content/content.ts',
     },
     output: {
       path: outDir,
       filename: '[name].bundle.js',
+      clean: true,
     },
     module: moduleRules,
     resolve: { extensions: ['.ts', '.js'] },

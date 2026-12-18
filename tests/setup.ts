@@ -1,8 +1,7 @@
 import '@testing-library/jest-dom';
 
 // Mock Chrome extension APIs globally so all test files can safely import
-// modules that call chrome.* at load time (e.g. background.ts registers a
-// chrome.runtime.onInstalled listener the moment it is imported).
+// modules that call chrome.* at load time.
 const chromeMock = {
   runtime: {
     onInstalled: {
