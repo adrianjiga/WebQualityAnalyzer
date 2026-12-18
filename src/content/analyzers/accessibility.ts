@@ -19,10 +19,6 @@ function hasAriaName(el: Element): boolean {
   );
 }
 
-const MISSING_LANGUAGE_DEDUCTION = 10;
-const EMPTY_CONTROL_DEDUCTION = 3;
-const EMPTY_CONTROL_CAP = 15;
-
 function hasExposedText(node: Node): boolean {
   if (node.nodeType === Node.TEXT_NODE) return Boolean(node.textContent?.trim());
   if (node.nodeType !== Node.ELEMENT_NODE) return false;
@@ -76,7 +72,7 @@ export function analyzeAccessibility(
       severity: 'high',
     });
     suggestions.push('Set the lang attribute on the <html> element');
-    score -= MISSING_LANGUAGE_DEDUCTION;
+    score -= settings.missingLanguageDeduction;
   }
 
   // Check for missing alt text on images
@@ -134,7 +130,7 @@ export function analyzeAccessibility(
     score -= Math.min(settings.unlabelledInputCap, inputsWithoutLabels.length * settings.unlabelledInputDeduction);
   }
 
-  const emptyControls: Array<[string, string, string, Element[]]> = [
+  const emptyControls: Array<[string, string, string, Element[], number, number]> = [
     [
       'Empty Links',
       'links have no text or accessible name',
@@ -142,6 +138,8 @@ export function analyzeAccessibility(
       Array.from(document.querySelectorAll('a[href]')).filter(
         (link) => !hasAccessibleName(link) && isExposed(link)
       ),
+      settings.emptyLinkDeduction,
+      settings.emptyLinkCap,
     ],
     [
       'Empty Buttons',
@@ -150,9 +148,11 @@ export function analyzeAccessibility(
       Array.from(
         document.querySelectorAll('button, [role="button"], input[type="button" i]')
       ).filter((button) => isEmptyButton(button) && isExposed(button)),
+      settings.emptyButtonDeduction,
+      settings.emptyButtonCap,
     ],
   ];
-  for (const [type, description, suggestion, elements] of emptyControls) {
+  for (const [type, description, suggestion, elements, deduction, cap] of emptyControls) {
     const first = elements[0];
     if (!first) continue;
     issues.push({
@@ -163,7 +163,7 @@ export function analyzeAccessibility(
       htmlSnippet: getHtmlSnippet(first),
     });
     suggestions.push(suggestion);
-    score -= Math.min(EMPTY_CONTROL_CAP, elements.length * EMPTY_CONTROL_DEDUCTION);
+    score -= Math.min(cap, elements.length * deduction);
   }
 
   // Check for color contrast (basic check)

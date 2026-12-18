@@ -27,7 +27,10 @@ export function analyzePerformance(
       htmlSnippet: firstLarge ? getHtmlSnippet(firstLarge) : undefined,
     });
     suggestions.push('Optimize large images and use appropriate formats (WebP, AVIF)');
-    score -= Math.min(20, largeImages.length * 3);
+    score -= Math.min(
+      settings.largeImageCap,
+      largeImages.length * settings.largeImageDeduction
+    );
   }
 
   if (imagesWithUnknownDimensions.length > 0) {
@@ -49,7 +52,7 @@ export function analyzePerformance(
       severity: 'low'
     });
     suggestions.push('Add loading="lazy" to images below the fold');
-    score -= 10;
+    score -= settings.lazyLoadDeduction;
   }
 
   // Check for external resources
@@ -95,7 +98,7 @@ export function analyzePerformance(
       severity: 'low'
     });
     suggestions.push('Move inline styles to CSS files for better caching');
-    score -= 5;
+    score -= settings.inlineStylesDeduction;
   }
 
   // Check for new-tab external links without rel=noopener
@@ -127,7 +130,10 @@ export function analyzePerformance(
       severity: 'low'
     });
     suggestions.push('Add rel="noopener noreferrer" to external links that open in a new tab');
-    score -= Math.min(settings.externalLinksDeductionCap, externalLinksWithoutRel.length);
+    score -= Math.min(
+      settings.externalLinksDeductionCap,
+      externalLinksWithoutRel.length * settings.externalLinkDeduction
+    );
   }
 
   return { score: Math.max(0, score), issues, suggestions };

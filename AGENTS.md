@@ -66,7 +66,9 @@ WebQualityAnalyzer ships **two products from one source tree**: a Chrome and Fir
 `src/shared/` is imported by both the popup and content bundles:
 
 - `browser.ts` — re-exports `webextension-polyfill` as `browser.*`
-- `settings.ts` — analyzer settings interfaces, frozen `DEFAULT_SETTINGS`, numeric `SETTING_LIMITS`, and `STORAGE_KEY`
+- `settings.ts` — analyzer settings interfaces, frozen `DEFAULT_SETTINGS`, numeric `SETTING_LIMITS`, and `STORAGE_KEY`. Every score deduction is a setting; analyzers contain no numeric deductions.
+
+**Adding a setting** takes three edits: the interface, `DEFAULT_SETTINGS` and `SETTING_LIMITS` in `src/shared/settings.ts`; the analyzer that reads it; and an `<input type="number" id="settings-<a11y|seo|perf>-<key>">` with matching `min`/`max` in `src/popup.html`. `populateSettingsUI`, `collectSettings` and the `setupPopupDOM` fixture iterate `SETTING_LIMITS`, so they need no change. `settings.deductions.test.ts` fails if the limits or the popup input are missing.
 - `injection.ts` — `CONTENT_SCRIPT_FILE`, `ANALYZER_GLOBAL`, and the `InjectedAnalyzer` interface shared by the popup and the content script
 
 ### Communication Flow
@@ -181,6 +183,7 @@ Actions are pinned to commit SHAs for supply-chain security. Dependabot is confi
 | `tests/unit/popup.ui.test.ts`              | `updatePageInfo`, `getScoreColor`, score color thresholds                                                           |
 | `tests/unit/background.test.ts`            | `browser.runtime.onInstalled` registration and callback                                                             |
 | `tests/unit/settings.storage.test.ts`      | `loadSettings`, `saveSettings`, `resetSettings` — empty storage → defaults, partial merge, save, reset             |
+| `tests/unit/settings.deductions.test.ts`   | Every deduction setting changes the score; every numeric setting has limits and a labelled popup input with matching bounds; stored settings that predate a setting load with its default |
 | `tests/unit/settings.ui.test.ts`           | `populateSettingsUI`, `collectSettings`, `attachSettingsListeners` — populate, collect, auto-save on change, toggle disabled state, stopPropagation on toggle click, reset button |
 | `tests/helpers/helpers.ts`                 | Shared DOM helpers for content tests: `appendImg`, `appendInput`, `appendHeading`, `appendMeta`, `appendViewport`, `appendLink`, `appendH1`, `addImageWithDimensions`, `appendImgs`, `appendSpansWithStyle`, `appendExternalScripts`, `appendExternalLinks`, `appendExternalAnchors`, `placeImagesAt` |
 | `tests/helpers/popup.ts`                   | Shared popup fixtures: `buildCategory`, `buildResult`, `setupPopupDOM` (includes all settings DOM elements)         |

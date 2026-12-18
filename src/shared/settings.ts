@@ -5,6 +5,11 @@ export interface AccessibilitySettings {
   unlabelledInputDeduction: number;
   unlabelledInputCap: number;
   headingHierarchyDeduction: number;
+  missingLanguageDeduction: number;
+  emptyLinkDeduction: number;
+  emptyLinkCap: number;
+  emptyButtonDeduction: number;
+  emptyButtonCap: number;
 }
 
 export interface SeoSettings {
@@ -17,6 +22,14 @@ export interface SeoSettings {
   noMetaDescDeduction: number;
   noH1Deduction: number;
   multipleH1Deduction: number;
+  shortTitleDeduction: number;
+  longTitleDeduction: number;
+  shortMetaDescDeduction: number;
+  longMetaDescDeduction: number;
+  noindexDeduction: number;
+  noViewportDeduction: number;
+  vagueLinkDeduction: number;
+  vagueLinkCap: number;
 }
 
 export interface PerformanceSettings {
@@ -29,6 +42,11 @@ export interface PerformanceSettings {
   externalResourcesDeductionCap: number;
   inlineStylesThreshold: number;
   externalLinksDeductionCap: number;
+  largeImageDeduction: number;
+  largeImageCap: number;
+  lazyLoadDeduction: number;
+  inlineStylesDeduction: number;
+  externalLinkDeduction: number;
 }
 
 export interface AnalyzerSettings {
@@ -47,6 +65,11 @@ export const DEFAULT_SETTINGS: AnalyzerSettings = {
     unlabelledInputDeduction: 4,
     unlabelledInputCap: 20,
     headingHierarchyDeduction: 10,
+    missingLanguageDeduction: 10,
+    emptyLinkDeduction: 3,
+    emptyLinkCap: 15,
+    emptyButtonDeduction: 3,
+    emptyButtonCap: 15,
   },
   seo: {
     enabled: true,
@@ -58,6 +81,14 @@ export const DEFAULT_SETTINGS: AnalyzerSettings = {
     noMetaDescDeduction: 20,
     noH1Deduction: 20,
     multipleH1Deduction: 15,
+    shortTitleDeduction: 15,
+    longTitleDeduction: 5,
+    shortMetaDescDeduction: 10,
+    longMetaDescDeduction: 5,
+    noindexDeduction: 25,
+    noViewportDeduction: 10,
+    vagueLinkDeduction: 1,
+    vagueLinkCap: 10,
   },
   performance: {
     enabled: true,
@@ -69,6 +100,11 @@ export const DEFAULT_SETTINGS: AnalyzerSettings = {
     externalResourcesDeductionCap: 15,
     inlineStylesThreshold: 20,
     externalLinksDeductionCap: 10,
+    largeImageDeduction: 3,
+    largeImageCap: 20,
+    lazyLoadDeduction: 10,
+    inlineStylesDeduction: 5,
+    externalLinkDeduction: 1,
   },
 };
 
@@ -79,6 +115,11 @@ export const SETTING_LIMITS = {
     unlabelledInputDeduction: [0, 25],
     unlabelledInputCap: [0, 100],
     headingHierarchyDeduction: [0, 50],
+    missingLanguageDeduction: [0, 50],
+    emptyLinkDeduction: [0, 25],
+    emptyLinkCap: [0, 100],
+    emptyButtonDeduction: [0, 25],
+    emptyButtonCap: [0, 100],
   },
   seo: {
     titleMinLength: [1, 100],
@@ -89,6 +130,14 @@ export const SETTING_LIMITS = {
     noMetaDescDeduction: [0, 100],
     noH1Deduction: [0, 50],
     multipleH1Deduction: [0, 50],
+    shortTitleDeduction: [0, 100],
+    longTitleDeduction: [0, 100],
+    shortMetaDescDeduction: [0, 100],
+    longMetaDescDeduction: [0, 100],
+    noindexDeduction: [0, 100],
+    noViewportDeduction: [0, 100],
+    vagueLinkDeduction: [0, 25],
+    vagueLinkCap: [0, 100],
   },
   performance: {
     imageMaxWidth: [1, 9999],
@@ -99,6 +148,11 @@ export const SETTING_LIMITS = {
     externalResourcesDeductionCap: [0, 100],
     inlineStylesThreshold: [0, 200],
     externalLinksDeductionCap: [0, 50],
+    largeImageDeduction: [0, 25],
+    largeImageCap: [0, 100],
+    lazyLoadDeduction: [0, 100],
+    inlineStylesDeduction: [0, 100],
+    externalLinkDeduction: [0, 25],
   },
 } as const;
 

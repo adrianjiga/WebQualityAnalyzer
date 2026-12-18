@@ -5,6 +5,11 @@ export interface AccessibilitySettings {
     unlabelledInputDeduction: number;
     unlabelledInputCap: number;
     headingHierarchyDeduction: number;
+    missingLanguageDeduction: number;
+    emptyLinkDeduction: number;
+    emptyLinkCap: number;
+    emptyButtonDeduction: number;
+    emptyButtonCap: number;
 }
 export interface SeoSettings {
     enabled: boolean;
@@ -16,6 +21,14 @@ export interface SeoSettings {
     noMetaDescDeduction: number;
     noH1Deduction: number;
     multipleH1Deduction: number;
+    shortTitleDeduction: number;
+    longTitleDeduction: number;
+    shortMetaDescDeduction: number;
+    longMetaDescDeduction: number;
+    noindexDeduction: number;
+    noViewportDeduction: number;
+    vagueLinkDeduction: number;
+    vagueLinkCap: number;
 }
 export interface PerformanceSettings {
     enabled: boolean;
@@ -27,6 +40,11 @@ export interface PerformanceSettings {
     externalResourcesDeductionCap: number;
     inlineStylesThreshold: number;
     externalLinksDeductionCap: number;
+    largeImageDeduction: number;
+    largeImageCap: number;
+    lazyLoadDeduction: number;
+    inlineStylesDeduction: number;
+    externalLinkDeduction: number;
 }
 export interface AnalyzerSettings {
     accessibility: AccessibilitySettings;
@@ -42,6 +60,11 @@ export declare const SETTING_LIMITS: {
         readonly unlabelledInputDeduction: readonly [0, 25];
         readonly unlabelledInputCap: readonly [0, 100];
         readonly headingHierarchyDeduction: readonly [0, 50];
+        readonly missingLanguageDeduction: readonly [0, 50];
+        readonly emptyLinkDeduction: readonly [0, 25];
+        readonly emptyLinkCap: readonly [0, 100];
+        readonly emptyButtonDeduction: readonly [0, 25];
+        readonly emptyButtonCap: readonly [0, 100];
     };
     readonly seo: {
         readonly titleMinLength: readonly [1, 100];
@@ -52,6 +75,14 @@ export declare const SETTING_LIMITS: {
         readonly noMetaDescDeduction: readonly [0, 100];
         readonly noH1Deduction: readonly [0, 50];
         readonly multipleH1Deduction: readonly [0, 50];
+        readonly shortTitleDeduction: readonly [0, 100];
+        readonly longTitleDeduction: readonly [0, 100];
+        readonly shortMetaDescDeduction: readonly [0, 100];
+        readonly longMetaDescDeduction: readonly [0, 100];
+        readonly noindexDeduction: readonly [0, 100];
+        readonly noViewportDeduction: readonly [0, 100];
+        readonly vagueLinkDeduction: readonly [0, 25];
+        readonly vagueLinkCap: readonly [0, 100];
     };
     readonly performance: {
         readonly imageMaxWidth: readonly [1, 9999];
@@ -62,5 +93,10 @@ export declare const SETTING_LIMITS: {
         readonly externalResourcesDeductionCap: readonly [0, 100];
         readonly inlineStylesThreshold: readonly [0, 200];
         readonly externalLinksDeductionCap: readonly [0, 50];
+        readonly largeImageDeduction: readonly [0, 25];
+        readonly largeImageCap: readonly [0, 100];
+        readonly lazyLoadDeduction: readonly [0, 100];
+        readonly inlineStylesDeduction: readonly [0, 100];
+        readonly externalLinkDeduction: readonly [0, 25];
     };
 };
