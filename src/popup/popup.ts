@@ -337,7 +337,7 @@ export function displayResults(result: AnalysisResult): void {
 function scoreCard(score: number, label: string): HTMLElement {
   return el(
     'div',
-    { class: 'score-card', style: `background: ${getScoreColor(score)};` },
+    { class: 'score-card', style: `--score: ${getScoreColor(score)};` },
     el('div', { class: 'score-number' }, String(score)),
     el('div', { class: 'score-label' }, label)
   );
@@ -355,7 +355,7 @@ function overviewCard(title: string, category: CategoryResult): HTMLElement {
         'div',
         {
           class: 'metric-count',
-          style: `background: ${getScoreColor(category.score)};`,
+          style: `--score: ${getScoreColor(category.score)};`,
         },
         `${category.issues.length} issues`
       )

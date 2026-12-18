@@ -9,26 +9,23 @@ beforeEach(setupPopupDOM);
 // getScoreColor
 // ══════════════════════════════════════════════════════════════════════════════
 describe('getScoreColor', () => {
-  it('returns emerald green for scores >= 90', () => {
-    expect(getScoreColor(90)).toBe('#059669');
-    expect(getScoreColor(100)).toBe('#059669');
-    expect(getScoreColor(95)).toBe('#059669');
+  it('returns green for scores >= 90', () => {
+    expect(getScoreColor(90)).toBe('#047857');
+    expect(getScoreColor(100)).toBe('#047857');
+    expect(getScoreColor(95)).toBe('#047857');
   });
 
-  it('returns blue for scores >= 80 and < 90', () => {
-    expect(getScoreColor(80)).toBe('#2563eb');
-    expect(getScoreColor(89)).toBe('#2563eb');
-  });
-
-  it('returns amber for scores >= 60 and < 80', () => {
+  it('returns amber for scores >= 60 and < 90', () => {
     expect(getScoreColor(60)).toBe('#b45309');
     expect(getScoreColor(79)).toBe('#b45309');
+    expect(getScoreColor(80)).toBe('#b45309');
+    expect(getScoreColor(89)).toBe('#b45309');
   });
 
   it('returns red for scores below 60', () => {
-    expect(getScoreColor(59)).toBe('#dc2626');
-    expect(getScoreColor(0)).toBe('#dc2626');
-    expect(getScoreColor(1)).toBe('#dc2626');
+    expect(getScoreColor(59)).toBe('#b91c1c');
+    expect(getScoreColor(0)).toBe('#b91c1c');
+    expect(getScoreColor(1)).toBe('#b91c1c');
   });
 
   it('returns a hex color string for every threshold', () => {
@@ -249,6 +246,6 @@ describe('displayResults', () => {
     displayResults(result);
     const overview = document.getElementById('overview-tab');
     const badge = overview?.querySelector('.metric-count') as HTMLElement | null;
-    expect(badge?.getAttribute('style')).toContain('#059669');
+    expect(badge?.getAttribute('style')).toContain('#047857');
   });
 });

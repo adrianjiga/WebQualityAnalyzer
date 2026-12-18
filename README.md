@@ -16,9 +16,8 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/popup-overview.png" alt="Popup overview: an overall score of 79 with a score and issue count for each category" width="270">
-  <img src="docs/screenshots/popup-issue.png" alt="Accessibility tab: a missing alt text issue expanded to show each element's selector, HTML and a Show on page button" width="270">
-  <img src="docs/screenshots/popup-settings.png" alt="Settings tab: adjustable score deductions for the accessibility checks" width="270">
+  <img src="docs/screenshots/popup-overview.png" alt="Popup overview: an overall score of 79 with a score and issue count for each category" width="400">
+  <img src="docs/screenshots/popup-issue.png" alt="Accessibility tab: a missing alt text issue expanded to show each element's selector, HTML and a Show on page button" width="400">
 </p>
 
 One codebase, two ways to use it:

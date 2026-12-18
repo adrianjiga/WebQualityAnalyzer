@@ -16,10 +16,9 @@ export function el<K extends keyof HTMLElementTagNameMap>(
 }
 
 export function getScoreColor(score: number): string {
-  if (score >= 90) return '#059669';
-  if (score >= 80) return '#2563eb';
+  if (score >= 90) return '#047857';
   if (score >= 60) return '#b45309';
-  return '#dc2626';
+  return '#b91c1c';
 }
 
 export function exportResults(analysis: AnalysisResult): void {
