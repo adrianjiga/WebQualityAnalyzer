@@ -1,4 +1,5 @@
 import { analyzePage, collectIssues, MAX_ISSUE_ELEMENTS } from '../../src/index';
+import { displayCategoryContent } from '../../src/popup/popup';
 import {
   appendExternalAnchors,
   appendHeading,
@@ -11,6 +12,7 @@ import {
   appendExternalScripts,
   placeImagesAt,
 } from '../helpers/helpers';
+import { buildCategory } from '../helpers/popup';
 
 beforeEach(() => {
   document.head.replaceChildren();
@@ -141,5 +143,78 @@ describe('issue elements', () => {
     expect(issue).toBeDefined();
     expect(issue?.elements).toBeUndefined();
     expect(issue?.count).toBeUndefined();
+  });
+});
+
+describe('popup element list', () => {
+  let container: HTMLDivElement;
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+  });
+
+  it('renders one row per element and a note when the list is capped', () => {
+    displayCategoryContent(
+      container,
+      buildCategory(70, [
+        {
+          ruleId: 'image-alt',
+          type: 'Missing Alt Text',
+          message: '40 images missing alt text',
+          severity: 'high',
+          count: 40,
+          elements: [
+            { selector: 'img.a', htmlSnippet: '<img class="a">' },
+            { selector: 'img.b', htmlSnippet: '<img class="b">' },
+          ],
+        },
+      ]),
+      '♿'
+    );
+    const rows = container.querySelectorAll('.issue-element');
+    expect(rows).toHaveLength(2);
+    expect(rows[1].querySelector('.issue-selector')?.textContent).toBe('img.b');
+    expect(rows[1].querySelector('.issue-snippet')?.textContent).toBe(
+      '<img class="b">'
+    );
+    expect(container.querySelector('.issue-elements-note')?.textContent).toBe(
+      'Showing 2 of 40 elements'
+    );
+  });
+
+  it('shows no note when every element is listed', () => {
+    displayCategoryContent(
+      container,
+      buildCategory(90, [
+        {
+          ruleId: 'image-alt',
+          type: 'Missing Alt Text',
+          message: '1 images missing alt text',
+          severity: 'high',
+          count: 1,
+          elements: [{ selector: 'img', htmlSnippet: '<img>' }],
+        },
+      ]),
+      '♿'
+    );
+    expect(container.querySelectorAll('.issue-element')).toHaveLength(1);
+    expect(container.querySelector('.issue-elements-note')).toBeNull();
+  });
+
+  it('renders no element list for an issue without elements', () => {
+    displayCategoryContent(
+      container,
+      buildCategory(90, [
+        {
+          ruleId: 'viewport',
+          type: 'Viewport',
+          message: 'Missing viewport meta tag',
+          severity: 'medium',
+        },
+      ]),
+      '🔍'
+    );
+    expect(container.querySelector('.issue-elements')).toBeNull();
   });
 });
