@@ -15,9 +15,18 @@ export { performQualityAnalysis } from './content/analyze';
 export { analyzeAccessibility } from './content/analyzers/accessibility';
 export { analyzeSEO } from './content/analyzers/seo';
 export { analyzePerformance } from './content/analyzers/performance';
-export { getCssSelector, getHtmlSnippet } from './content/utils';
+export {
+  getCssSelector,
+  getHtmlSnippet,
+  MAX_ISSUE_ELEMENTS,
+} from './content/utils';
 
-export type { AnalysisResult, CategoryResult, Issue } from './content/types';
+export type {
+  AnalysisResult,
+  CategoryResult,
+  Issue,
+  IssueElement,
+} from './content/types';
 export type {
   AnalyzerSettings,
   AccessibilitySettings,

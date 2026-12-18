@@ -66,7 +66,7 @@ describe('displayCategoryContent', () => {
 
   it('renders a score card when there are issues', () => {
     const category = buildCategory(70, [
-      { type: 'Missing Alt Text', message: 'Images lack alt', severity: 'high' },
+      { ruleId: 'test-rule', type: 'Missing Alt Text', message: 'Images lack alt', severity: 'high' },
     ]);
     displayCategoryContent(container, category, '♿');
     expect(container.textContent).toContain('70');
@@ -81,8 +81,8 @@ describe('displayCategoryContent', () => {
 
   it('renders each issue type and message', () => {
     const category = buildCategory(80, [
-      { type: 'Page Title', message: 'Title too short', severity: 'medium' },
-      { type: 'H1 Heading', message: 'No H1 found', severity: 'high' },
+      { ruleId: 'test-rule', type: 'Page Title', message: 'Title too short', severity: 'medium' },
+      { ruleId: 'test-rule', type: 'H1 Heading', message: 'No H1 found', severity: 'high' },
     ]);
     displayCategoryContent(container, category, '🔍');
     expect(container.textContent).toContain('Page Title');
@@ -94,7 +94,7 @@ describe('displayCategoryContent', () => {
   it('renders the selector in the expanded detail when an issue includes one', () => {
     const category = buildCategory(80, [
       {
-        type: 'Missing Alt Text',
+        ruleId: 'test-rule', type: 'Missing Alt Text',
         message: 'Image lacks alt',
         severity: 'high',
         selector: 'body > img.hero',
@@ -106,7 +106,7 @@ describe('displayCategoryContent', () => {
 
   it('does not render an element field when the issue has none', () => {
     const category = buildCategory(80, [
-      { type: 'Page Title', message: 'No title', severity: 'high' },
+      { ruleId: 'test-rule', type: 'Page Title', message: 'No title', severity: 'high' },
     ]);
     displayCategoryContent(container, category, '🔍');
     expect(container.textContent).not.toContain('Element:');
@@ -114,7 +114,7 @@ describe('displayCategoryContent', () => {
 
   it('wraps each issue in a details element', () => {
     const category = buildCategory(80, [
-      { type: 'Page Title', message: 'No title', severity: 'high' },
+      { ruleId: 'test-rule', type: 'Page Title', message: 'No title', severity: 'high' },
     ]);
     displayCategoryContent(container, category, '🔍');
     expect(container.querySelector('details')).not.toBeNull();
@@ -122,7 +122,7 @@ describe('displayCategoryContent', () => {
 
   it('renders issue type and message in the summary', () => {
     const category = buildCategory(80, [
-      { type: 'H1 Heading', message: 'No H1 found', severity: 'high' },
+      { ruleId: 'test-rule', type: 'H1 Heading', message: 'No H1 found', severity: 'high' },
     ]);
     displayCategoryContent(container, category, '🔍');
     const summary = container.querySelector('summary');
@@ -133,7 +133,7 @@ describe('displayCategoryContent', () => {
   it('renders the html snippet in the expanded detail when present', () => {
     const category = buildCategory(80, [
       {
-        type: 'Missing Alt Text',
+        ruleId: 'test-rule', type: 'Missing Alt Text',
         message: 'Image lacks alt',
         severity: 'high',
         htmlSnippet: '<img src="hero.jpg">',
@@ -145,7 +145,7 @@ describe('displayCategoryContent', () => {
 
   it('renders a severity badge in the expanded detail', () => {
     const category = buildCategory(80, [
-      { type: 'Page Title', message: 'No title', severity: 'medium' },
+      { ruleId: 'test-rule', type: 'Page Title', message: 'No title', severity: 'medium' },
     ]);
     displayCategoryContent(container, category, '🔍');
     const badge = container.querySelector('.severity-badge--medium');
@@ -155,7 +155,7 @@ describe('displayCategoryContent', () => {
 
   it('does not render a selector block when selector is absent', () => {
     const category = buildCategory(80, [
-      { type: 'Page Title', message: 'No title', severity: 'high' },
+      { ruleId: 'test-rule', type: 'Page Title', message: 'No title', severity: 'high' },
     ]);
     displayCategoryContent(container, category, '🔍');
     expect(container.querySelector('.issue-selector')).toBeNull();
@@ -163,7 +163,7 @@ describe('displayCategoryContent', () => {
 
   it('does not render a snippet block when htmlSnippet is absent', () => {
     const category = buildCategory(80, [
-      { type: 'Page Title', message: 'No title', severity: 'high' },
+      { ruleId: 'test-rule', type: 'Page Title', message: 'No title', severity: 'high' },
     ]);
     displayCategoryContent(container, category, '🔍');
     expect(container.querySelector('.issue-snippet')).toBeNull();
@@ -171,7 +171,7 @@ describe('displayCategoryContent', () => {
 
   it('applies severity variant class to issue items', () => {
     const category = buildCategory(80, [
-      { type: 'Page Title', message: 'No title', severity: 'low' },
+      { ruleId: 'test-rule', type: 'Page Title', message: 'No title', severity: 'low' },
     ]);
     displayCategoryContent(container, category, '🔍');
     expect(container.querySelector('.issue-item--low')).not.toBeNull();
@@ -187,7 +187,7 @@ describe('displayCategoryContent', () => {
   it('renders both issues and suggestions sections when both are present', () => {
     const category = buildCategory(
       75,
-      [{ type: 'H1 Heading', message: 'No H1', severity: 'high' }],
+      [{ ruleId: 'test-rule', type: 'H1 Heading', message: 'No H1', severity: 'high' }],
       ['Add a main heading']
     );
     displayCategoryContent(container, category, '🔍');
@@ -215,7 +215,7 @@ describe('displayResults', () => {
   it('renders SEO score in the overview tab', () => {
     const result = buildResult();
     result.categories.seo = buildCategory(55, [
-      { type: 'Page Title', message: 'Too short', severity: 'medium' },
+      { ruleId: 'test-rule', type: 'Page Title', message: 'Too short', severity: 'medium' },
     ]);
     displayResults(result);
     expect(document.getElementById('overview-tab')?.textContent).toContain('55');

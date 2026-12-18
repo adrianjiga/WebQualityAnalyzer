@@ -4,7 +4,12 @@ import { AnalyzerSettings, DEFAULT_SETTINGS } from '../shared/settings';
 import { ANALYZER_GLOBAL, InjectedAnalyzer } from '../shared/injection';
 import type { AnalysisResult } from './types';
 
-export type { AnalysisResult, CategoryResult, Issue } from './types';
+export type {
+  AnalysisResult,
+  CategoryResult,
+  Issue,
+  IssueElement,
+} from './types';
 export { performQualityAnalysis } from './analyze';
 
 export function analyzeWithSettings(settings: unknown): AnalysisResult {

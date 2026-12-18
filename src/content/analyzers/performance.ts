@@ -1,5 +1,5 @@
 import type { CategoryResult, Issue } from '../types';
-import { getCssSelector, getHtmlSnippet } from '../utils';
+import { describeElements } from '../utils';
 import { PerformanceSettings, DEFAULT_SETTINGS } from '../../shared/settings';
 
 export function analyzePerformance(
@@ -18,13 +18,12 @@ export function analyzePerformance(
     (img) => img.naturalWidth === 0 || img.naturalHeight === 0
   );
   if (largeImages.length > 0) {
-    const firstLarge = largeImages[0];
     issues.push({
+      ruleId: 'image-size',
       type: 'Image Optimization',
       message: `${largeImages.length} images larger than ${settings.imageMaxWidth}x${settings.imageMaxHeight}`,
       severity: 'medium',
-      selector: firstLarge ? getCssSelector(firstLarge) : undefined,
-      htmlSnippet: firstLarge ? getHtmlSnippet(firstLarge) : undefined,
+      ...describeElements(largeImages),
     });
     suggestions.push('Optimize large images and use appropriate formats (WebP, AVIF)');
     score -= Math.min(
@@ -47,9 +46,11 @@ export function analyzePerformance(
   );
   if (imagesWithoutLoading.length > settings.lazyLoadThreshold) {
     issues.push({
+      ruleId: 'lazy-loading',
       type: 'Lazy Loading',
       message: `${imagesWithoutLoading.length} images below the fold without lazy loading`,
-      severity: 'low'
+      severity: 'low',
+      ...describeElements(imagesWithoutLoading),
     });
     suggestions.push('Add loading="lazy" to images below the fold');
     score -= settings.lazyLoadDeduction;
@@ -77,6 +78,7 @@ export function analyzePerformance(
 
   if (totalExternal > settings.externalResourcesThreshold) {
     issues.push({
+      ruleId: 'external-resources',
       type: 'External Resources',
       message: `${totalExternal} external resources detected`,
       severity: 'medium'
@@ -93,9 +95,11 @@ export function analyzePerformance(
   const elementsWithInlineStyles = document.querySelectorAll('[style]');
   if (elementsWithInlineStyles.length > settings.inlineStylesThreshold) {
     issues.push({
+      ruleId: 'inline-styles',
       type: 'Inline Styles',
       message: `${elementsWithInlineStyles.length} elements with inline styles`,
-      severity: 'low'
+      severity: 'low',
+      ...describeElements(Array.from(elementsWithInlineStyles)),
     });
     suggestions.push('Move inline styles to CSS files for better caching');
     score -= settings.inlineStylesDeduction;
@@ -125,9 +129,11 @@ export function analyzePerformance(
   );
   if (externalLinksWithoutRel.length > 0) {
     issues.push({
+      ruleId: 'external-links',
       type: 'External Links',
       message: `${externalLinksWithoutRel.length} external links open a new tab without rel="noopener"`,
-      severity: 'low'
+      severity: 'low',
+      ...describeElements(externalLinksWithoutRel),
     });
     suggestions.push('Add rel="noopener noreferrer" to external links that open in a new tab');
     score -= Math.min(
