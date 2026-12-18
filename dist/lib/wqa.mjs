@@ -83,9 +83,11 @@ function hasAriaName(el) {
         .getAttribute('aria-labelledby')
         ?.trim()
         .split(/\s+/)
-        .some((id) => document.getElementById(id)?.textContent?.trim()));
+        .some((id) => el.getRootNode()
+        .getElementById?.(id)
+        ?.textContent?.trim()));
 }
-function hasExposedText(node) {
+function hasExposedName(node) {
     if (node.nodeType === Node.TEXT_NODE)
         return Boolean(node.textContent?.trim());
     if (node.nodeType !== Node.ELEMENT_NODE)
@@ -93,20 +95,24 @@ function hasExposedText(node) {
     const el = node;
     if (el.getAttribute('aria-hidden') === 'true')
         return false;
-    const style = getComputedStyle(el);
+    const style = (0,_utils__WEBPACK_IMPORTED_MODULE_0__.styleOf)(el);
     if (style.display === 'none' || style.visibility === 'hidden')
         return false;
-    return Array.from(el.childNodes).some(hasExposedText);
+    if ((el.getAttribute('alt') ??
+        el.getAttribute('aria-label') ??
+        el.getAttribute('title'))?.trim()) {
+        return true;
+    }
+    const assigned = el.localName === 'slot'
+        ? el.assignedNodes({ flatten: true })
+        : [];
+    const children = assigned.length > 0 ? assigned : Array.from(el.childNodes);
+    return children.some(hasExposedName);
 }
 function hasAccessibleName(el) {
     if (hasAriaName(el) || el.getAttribute('title')?.trim())
         return true;
-    if (el.textContent?.trim() && hasExposedText(el))
-        return true;
-    return Array.from(el.querySelectorAll('img[alt], [aria-label], [title]')).some((child) => !child.closest('[aria-hidden="true"]') &&
-        (child.getAttribute('alt') ??
-            child.getAttribute('aria-label') ??
-            child.getAttribute('title'))?.trim());
+    return Array.from(el.childNodes).some(hasExposedName);
 }
 function isEmptyButton(el) {
     if (el.tagName !== 'INPUT')
@@ -117,7 +123,7 @@ function isEmptyButton(el) {
     return (!input.value.trim() && !hasAriaName(input) && !input.title.trim());
 }
 function isExposed(el) {
-    return !el.closest('[aria-hidden="true"]') && (0,_utils__WEBPACK_IMPORTED_MODULE_0__.isRendered)(el);
+    return !(0,_utils__WEBPACK_IMPORTED_MODULE_0__.isAriaHidden)(el) && (0,_utils__WEBPACK_IMPORTED_MODULE_0__.isRendered)(el);
 }
 function analyzeAccessibility(settings = _shared_settings__WEBPACK_IMPORTED_MODULE_1__.DEFAULT_SETTINGS.accessibility) {
     const issues = [];
@@ -134,8 +140,9 @@ function analyzeAccessibility(settings = _shared_settings__WEBPACK_IMPORTED_MODU
         score -= settings.missingLanguageDeduction;
     }
     // Check for missing alt text on images
-    const images = document.querySelectorAll('img, input[type="image" i]');
-    const imagesWithoutAlt = Array.from(images).filter((img) => (!img.hasAttribute('alt') ||
+    const scope = (0,_utils__WEBPACK_IMPORTED_MODULE_0__.createScope)(true);
+    const images = (0,_utils__WEBPACK_IMPORTED_MODULE_0__.queryAll)(scope, 'img, input[type="image" i]');
+    const imagesWithoutAlt = images.filter((img) => (!img.hasAttribute('alt') ||
         (img.alt.length > 0 && img.alt.trim() === '')) &&
         !DECORATIVE_ROLES.has(img.getAttribute('role')?.trim().toLowerCase() ?? '') &&
         !hasAriaName(img) &&
@@ -153,8 +160,8 @@ function analyzeAccessibility(settings = _shared_settings__WEBPACK_IMPORTED_MODU
         score -= Math.min(settings.missingAltCap, imagesWithoutAlt.length * settings.missingAltDeduction);
     }
     // Check for form labels
-    const inputs = document.querySelectorAll('input:not([type="hidden"]), textarea, select');
-    const inputsWithoutLabels = Array.from(inputs).filter((input) => {
+    const inputs = (0,_utils__WEBPACK_IMPORTED_MODULE_0__.queryAll)(scope, 'input:not([type="hidden"]), textarea, select');
+    const inputsWithoutLabels = inputs.filter((input) => {
         const control = input;
         if (input.tagName === 'INPUT' &&
             BUTTON_INPUT_TYPES.has(control.type.toLowerCase())) {
@@ -183,7 +190,7 @@ function analyzeAccessibility(settings = _shared_settings__WEBPACK_IMPORTED_MODU
             'Empty Links',
             'links have no text or accessible name',
             'Give every link text, or an aria-label when it only contains an icon',
-            Array.from(document.querySelectorAll('a[href]')).filter((link) => !hasAccessibleName(link) && isExposed(link)),
+            (0,_utils__WEBPACK_IMPORTED_MODULE_0__.queryAll)(scope, 'a[href]').filter((link) => !hasAccessibleName(link) && isExposed(link)),
             settings.emptyLinkDeduction,
             settings.emptyLinkCap,
         ],
@@ -192,7 +199,7 @@ function analyzeAccessibility(settings = _shared_settings__WEBPACK_IMPORTED_MODU
             'Empty Buttons',
             'buttons have no text or accessible name',
             'Give every button text, or an aria-label when it only contains an icon',
-            Array.from(document.querySelectorAll('button, [role="button"], input[type="button" i]')).filter((button) => isEmptyButton(button) && isExposed(button)),
+            (0,_utils__WEBPACK_IMPORTED_MODULE_0__.queryAll)(scope, 'button, [role="button"], input[type="button" i]').filter((button) => isEmptyButton(button) && isExposed(button)),
             settings.emptyButtonDeduction,
             settings.emptyButtonCap,
         ],
@@ -211,12 +218,12 @@ function analyzeAccessibility(settings = _shared_settings__WEBPACK_IMPORTED_MODU
         score -= Math.min(cap, elements.length * deduction);
     }
     // Check for color contrast (basic check)
-    const elementsWithColor = document.querySelectorAll('[style*="color"]');
+    const elementsWithColor = (0,_utils__WEBPACK_IMPORTED_MODULE_0__.queryAll)(scope, '[style*="color"]');
     if (elementsWithColor.length > 0) {
         suggestions.push('Inline color styles were found; manually check text/background contrast (this analyzer does not calculate contrast ratios)');
     }
     // Check for heading hierarchy
-    const headings = document.querySelectorAll('h1, h2, h3, h4, h5, h6');
+    const headings = (0,_utils__WEBPACK_IMPORTED_MODULE_0__.queryAll)(scope, 'h1, h2, h3, h4, h5, h6');
     if (headings.length > 0) {
         const headingLevels = Array.from(headings).map(h => parseInt(h.tagName.charAt(1)));
         const skippedHeadings = Array.from(headings).filter((_, index) => index > 0 && headingLevels[index] > headingLevels[index - 1] + 1);
@@ -243,17 +250,23 @@ function analyzeAccessibility(settings = _shared_settings__WEBPACK_IMPORTED_MODU
 __webpack_require__.r(__webpack_exports__);
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
 /* harmony export */   MAX_ISSUE_ELEMENTS: () => (/* binding */ MAX_ISSUE_ELEMENTS),
+/* harmony export */   NESTED_SELECTOR_SEPARATOR: () => (/* binding */ NESTED_SELECTOR_SEPARATOR),
+/* harmony export */   createScope: () => (/* binding */ createScope),
 /* harmony export */   describeElements: () => (/* binding */ describeElements),
 /* harmony export */   escapeCssIdentifier: () => (/* binding */ escapeCssIdentifier),
 /* harmony export */   getCssSelector: () => (/* binding */ getCssSelector),
 /* harmony export */   getHtmlSnippet: () => (/* binding */ getHtmlSnippet),
-/* harmony export */   isRendered: () => (/* binding */ isRendered)
+/* harmony export */   isAriaHidden: () => (/* binding */ isAriaHidden),
+/* harmony export */   isRendered: () => (/* binding */ isRendered),
+/* harmony export */   queryAll: () => (/* binding */ queryAll),
+/* harmony export */   styleOf: () => (/* binding */ styleOf)
 /* harmony export */ });
 const MAX_ISSUE_ELEMENTS = 25;
+const NESTED_SELECTOR_SEPARATOR = ' >>> ';
 function getCssSelector(el) {
     const parts = [];
     let current = el;
-    while (current && current !== document.documentElement) {
+    while (current && current !== current.ownerDocument.documentElement) {
         let segment = current.localName;
         if (current.id) {
             segment += `#${escapeCssIdentifier(current.id)}`;
@@ -264,17 +277,27 @@ function getCssSelector(el) {
         if (firstClass)
             segment += `.${escapeCssIdentifier(firstClass)}`;
         const parent = current.parentElement;
-        if (parent) {
-            const siblings = Array.from(parent.children).filter((c) => c.tagName === current.tagName);
-            if (siblings.length > 1) {
-                const index = siblings.indexOf(current) + 1;
-                segment += `:nth-of-type(${index})`;
-            }
+        const siblings = Array.from((parent ?? current.parentNode)?.children ?? []).filter((c) => c.localName === current.localName);
+        if (siblings.length > 1) {
+            segment += `:nth-of-type(${siblings.indexOf(current) + 1})`;
         }
         parts.unshift(segment);
-        current = current.parentElement;
+        current = parent;
     }
-    return parts.join(' > ') || el.localName;
+    const selector = parts.join(' > ') || el.localName;
+    const container = getContainingElement(el);
+    return container
+        ? `${getCssSelector(container)}${NESTED_SELECTOR_SEPARATOR}${selector}`
+        : selector;
+}
+function getContainingElement(el) {
+    const root = el.getRootNode();
+    if ('host' in root)
+        return root.host;
+    if (root.nodeType === Node.DOCUMENT_NODE && root !== document) {
+        return root.defaultView?.frameElement ?? null;
+    }
+    return null;
 }
 function getHtmlSnippet(el, maxLength = 120) {
     const raw = el.outerHTML;
@@ -300,6 +323,9 @@ function escapeCssIdentifier(value) {
     })
         .join('');
 }
+function styleOf(el) {
+    return (el.ownerDocument.defaultView ?? window).getComputedStyle(el);
+}
 function isRendered(el) {
     if (typeof el.checkVisibility === 'function') {
         return el.checkVisibility({ visibilityProperty: true });
@@ -307,10 +333,49 @@ function isRendered(el) {
     for (let current = el; current; current = current.parentElement) {
         if (current.hasAttribute('hidden'))
             return false;
-        if (getComputedStyle(current).display === 'none')
+        if (styleOf(current).display === 'none')
             return false;
     }
-    return getComputedStyle(el).visibility !== 'hidden';
+    return styleOf(el).visibility !== 'hidden';
+}
+function isAriaHidden(el) {
+    for (let current = el; current;) {
+        if (current.closest('[aria-hidden="true"]'))
+            return true;
+        const root = current.getRootNode();
+        current = 'host' in root ? root.host : null;
+    }
+    return false;
+}
+function frameDocument(el) {
+    try {
+        return el.contentDocument;
+    }
+    catch {
+        return null;
+    }
+}
+function createScope(includeFrames = false) {
+    const elements = [];
+    let nested = false;
+    const visit = (root) => {
+        for (const el of Array.from(root.querySelectorAll('*'))) {
+            elements.push(el);
+            const inner = el.shadowRoot ??
+                (includeFrames && el.localName === 'iframe' ? frameDocument(el) : null);
+            if (inner) {
+                nested = true;
+                visit(inner);
+            }
+        }
+    };
+    visit(document);
+    return { elements: nested ? elements : null };
+}
+function queryAll(scope, selector) {
+    return scope.elements
+        ? scope.elements.filter((el) => el.matches(selector))
+        : Array.from(document.querySelectorAll(selector));
 }
 function describeElements(elements) {
     const described = elements.slice(0, MAX_ISSUE_ELEMENTS).map((el) => ({
@@ -566,7 +631,8 @@ function analyzeSEO(settings = _shared_settings__WEBPACK_IMPORTED_MODULE_1__.DEF
         }
     }
     // Check for H1 heading
-    const h1Elements = document.querySelectorAll('h1');
+    const scope = (0,_utils__WEBPACK_IMPORTED_MODULE_0__.createScope)();
+    const h1Elements = (0,_utils__WEBPACK_IMPORTED_MODULE_0__.queryAll)(scope, 'h1');
     const h1Count = h1Elements.length;
     if (h1Count === 0) {
         issues.push({
@@ -610,7 +676,7 @@ function analyzeSEO(settings = _shared_settings__WEBPACK_IMPORTED_MODULE_1__.DEF
         suggestions.push('Add <meta name="viewport" content="width=device-width, initial-scale=1">');
         score -= settings.noViewportDeduction;
     }
-    const vagueLinks = Array.from(document.querySelectorAll('a[href]')).filter((link) => VAGUE_LINK_TEXT.has((link.textContent ?? '')
+    const vagueLinks = (0,_utils__WEBPACK_IMPORTED_MODULE_0__.queryAll)(scope, 'a[href]').filter((link) => VAGUE_LINK_TEXT.has((link.textContent ?? '')
         .toLowerCase()
         .replace(/[^\p{L}\p{N}\s]/gu, '')
         .replace(/\s+/g, ' ')
@@ -660,7 +726,8 @@ function analyzePerformance(settings = _shared_settings__WEBPACK_IMPORTED_MODULE
     const suggestions = [];
     let score = 100;
     // Check for large images
-    const images = document.querySelectorAll('img');
+    const scope = (0,_utils__WEBPACK_IMPORTED_MODULE_0__.createScope)();
+    const images = (0,_utils__WEBPACK_IMPORTED_MODULE_0__.queryAll)(scope, 'img');
     const largeImages = Array.from(images).filter((img) => {
         return img.naturalWidth > settings.imageMaxWidth || img.naturalHeight > settings.imageMaxHeight;
     });
@@ -765,7 +832,7 @@ function analyzePerformance(settings = _shared_settings__WEBPACK_IMPORTED_MODULE
     }
     // Check for external resources
     const externalResources = new Set();
-    document.querySelectorAll('script[src], link[rel~="stylesheet"][href]').forEach((resource) => {
+    (0,_utils__WEBPACK_IMPORTED_MODULE_0__.queryAll)(scope, 'script[src], link[rel~="stylesheet"][href]').forEach((resource) => {
         const attribute = resource.tagName.toLowerCase() === 'script' ? 'src' : 'href';
         const rawUrl = resource.getAttribute(attribute);
         if (!rawUrl)
@@ -794,7 +861,7 @@ function analyzePerformance(settings = _shared_settings__WEBPACK_IMPORTED_MODULE
             settings.externalResourcesDeductionPerResource);
     }
     // Check for inline styles
-    const elementsWithInlineStyles = document.querySelectorAll('[style]');
+    const elementsWithInlineStyles = (0,_utils__WEBPACK_IMPORTED_MODULE_0__.queryAll)(scope, '[style]');
     if (elementsWithInlineStyles.length > settings.inlineStylesThreshold) {
         issues.push({
             ruleId: 'inline-styles',
@@ -807,7 +874,7 @@ function analyzePerformance(settings = _shared_settings__WEBPACK_IMPORTED_MODULE
         score -= settings.inlineStylesDeduction;
     }
     // Check for new-tab external links without rel=noopener
-    const externalLinks = Array.from(document.querySelectorAll('a[href]')).filter((link) => {
+    const externalLinks = (0,_utils__WEBPACK_IMPORTED_MODULE_0__.queryAll)(scope, 'a[href]').filter((link) => {
         const href = link.getAttribute('href');
         if (!href)
             return false;
@@ -979,6 +1046,7 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
 /* harmony export */   DEFAULT_SETTINGS: () => (/* reexport safe */ _shared_settings__WEBPACK_IMPORTED_MODULE_5__.DEFAULT_SETTINGS),
 /* harmony export */   MAX_ISSUE_ELEMENTS: () => (/* reexport safe */ _content_utils__WEBPACK_IMPORTED_MODULE_4__.MAX_ISSUE_ELEMENTS),
+/* harmony export */   NESTED_SELECTOR_SEPARATOR: () => (/* reexport safe */ _content_utils__WEBPACK_IMPORTED_MODULE_4__.NESTED_SELECTOR_SEPARATOR),
 /* harmony export */   analyzeAccessibility: () => (/* reexport safe */ _content_analyzers_accessibility__WEBPACK_IMPORTED_MODULE_1__.analyzeAccessibility),
 /* harmony export */   analyzePerformance: () => (/* reexport safe */ _content_analyzers_performance__WEBPACK_IMPORTED_MODULE_3__.analyzePerformance),
 /* harmony export */   analyzeSEO: () => (/* reexport safe */ _content_analyzers_seo__WEBPACK_IMPORTED_MODULE_2__.analyzeSEO),
@@ -1056,6 +1124,7 @@ function collectIssues(result) {
 
 const __webpack_exports__DEFAULT_SETTINGS = __webpack_exports__.DEFAULT_SETTINGS;
 const __webpack_exports__MAX_ISSUE_ELEMENTS = __webpack_exports__.MAX_ISSUE_ELEMENTS;
+const __webpack_exports__NESTED_SELECTOR_SEPARATOR = __webpack_exports__.NESTED_SELECTOR_SEPARATOR;
 const __webpack_exports__analyzeAccessibility = __webpack_exports__.analyzeAccessibility;
 const __webpack_exports__analyzePage = __webpack_exports__.analyzePage;
 const __webpack_exports__analyzePerformance = __webpack_exports__.analyzePerformance;
@@ -1064,4 +1133,4 @@ const __webpack_exports__collectIssues = __webpack_exports__.collectIssues;
 const __webpack_exports__getCssSelector = __webpack_exports__.getCssSelector;
 const __webpack_exports__getHtmlSnippet = __webpack_exports__.getHtmlSnippet;
 const __webpack_exports__performQualityAnalysis = __webpack_exports__.performQualityAnalysis;
-export { __webpack_exports__DEFAULT_SETTINGS as DEFAULT_SETTINGS, __webpack_exports__MAX_ISSUE_ELEMENTS as MAX_ISSUE_ELEMENTS, __webpack_exports__analyzeAccessibility as analyzeAccessibility, __webpack_exports__analyzePage as analyzePage, __webpack_exports__analyzePerformance as analyzePerformance, __webpack_exports__analyzeSEO as analyzeSEO, __webpack_exports__collectIssues as collectIssues, __webpack_exports__getCssSelector as getCssSelector, __webpack_exports__getHtmlSnippet as getHtmlSnippet, __webpack_exports__performQualityAnalysis as performQualityAnalysis };
+export { __webpack_exports__DEFAULT_SETTINGS as DEFAULT_SETTINGS, __webpack_exports__MAX_ISSUE_ELEMENTS as MAX_ISSUE_ELEMENTS, __webpack_exports__NESTED_SELECTOR_SEPARATOR as NESTED_SELECTOR_SEPARATOR, __webpack_exports__analyzeAccessibility as analyzeAccessibility, __webpack_exports__analyzePage as analyzePage, __webpack_exports__analyzePerformance as analyzePerformance, __webpack_exports__analyzeSEO as analyzeSEO, __webpack_exports__collectIssues as collectIssues, __webpack_exports__getCssSelector as getCssSelector, __webpack_exports__getHtmlSnippet as getHtmlSnippet, __webpack_exports__performQualityAnalysis as performQualityAnalysis };
