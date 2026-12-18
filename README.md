@@ -22,7 +22,7 @@ The analyzers are pure DOM logic with no extension coupling, which is what makes
 - **SEO** — checks page title length, meta description, H1 presence, `noindex`, viewport, non-descriptive link text, canonical URL, and Open Graph tags
 - **Performance** — flags oversized images, missing lazy-loading, excessive external resources, and inline styles
 - **Overall score** — 0–100 average across enabled categories
-- **Expandable issue panels** — each issue expands to show the CSS selector and HTML snippet of the offending element
+- **Expandable issue panels** — each issue expands to list the CSS selector and HTML snippet of every offending element (the first 25)
 - **Perfect Score** — each category shows a "Perfect Score!" banner when it passes all checks with no suggestions
 - **Settings tab** — configure each analyzer: toggle on/off and adjust all scoring thresholds; settings persist via `browser.storage.local`
 - **Export** — download the full analysis as a JSON file
@@ -122,6 +122,25 @@ cy.readFile('node_modules/webqualityanalyzer/dist/lib/wqa.js').then((src) => {
 | `analyzeAccessibility` / `analyzeSEO` / `analyzePerformance` | Individual analyzers, each returning a `CategoryResult`. |
 | `getCssSelector(el)` / `getHtmlSnippet(el)` | DOM helpers used to locate offending elements. |
 | `DEFAULT_SETTINGS` | Every default threshold. |
+| `MAX_ISSUE_ELEMENTS` | How many elements an issue lists (25). `count` always holds the full total. |
+
+Each issue has a stable `ruleId`. Assert on that rather than on `type` or `message`, which are display text:
+
+```js
+const issues = WebQualityAnalyzer.collectIssues(WebQualityAnalyzer.analyzePage());
+
+expect(issues.map((issue) => issue.ruleId)).not.toContain('image-alt');
+
+const emptyLinks = issues.find((issue) => issue.ruleId === 'link-name');
+// emptyLinks.count    -> total number of empty links
+// emptyLinks.elements -> [{ selector, htmlSnippet }, ...] for the first 25
+```
+
+| Category | Rule ids |
+|---|---|
+| Accessibility | `html-lang`, `image-alt`, `label`, `link-name`, `button-name`, `heading-order` |
+| SEO | `title-missing`, `title-too-short`, `title-too-long`, `meta-description-missing`, `meta-description-too-short`, `meta-description-too-long`, `h1-missing`, `h1-multiple`, `noindex`, `viewport`, `link-text` |
+| Performance | `image-size`, `lazy-loading`, `external-resources`, `inline-styles`, `external-links` |
 
 Every scoring threshold is data, not a constant, so a caller can tighten or relax the rules without forking the analyzers. Overrides merge **per category** over `DEFAULT_SETTINGS`:
 
