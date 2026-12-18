@@ -2,6 +2,27 @@ import type { CategoryResult, Issue } from '../types';
 import { getCssSelector, getHtmlSnippet } from '../utils';
 import { SeoSettings, DEFAULT_SETTINGS } from '../../shared/settings';
 
+const NOINDEX_DEDUCTION = 25;
+const NO_VIEWPORT_DEDUCTION = 10;
+const VAGUE_LINK_DEDUCTION = 1;
+const VAGUE_LINK_CAP = 10;
+const VAGUE_LINK_TEXT = new Set([
+  'click here',
+  'click this',
+  'go',
+  'here',
+  'information',
+  'learn more',
+  'more',
+  'more info',
+  'more information',
+  'read more',
+  'right here',
+  'see more',
+  'start',
+  'this',
+]);
+
 export function analyzeSEO(
   settings: SeoSettings = DEFAULT_SETTINGS.seo
 ): CategoryResult {
@@ -90,6 +111,54 @@ export function analyzeSEO(
     });
     suggestions.push('Use only one H1 heading per page');
     score -= settings.multipleH1Deduction;
+  }
+
+  const blockedFromIndexing = Array.from(
+    document.querySelectorAll('meta[name="robots" i], meta[name="googlebot" i]')
+  ).some((meta) =>
+    /\b(noindex|none)\b/i.test(meta.getAttribute('content') ?? '')
+  );
+  if (blockedFromIndexing) {
+    issues.push({
+      type: 'Indexing',
+      message: 'Page is blocked from indexing by a robots meta tag',
+      severity: 'high',
+    });
+    suggestions.push('Remove noindex from the robots meta tag if this page should appear in search results');
+    score -= NOINDEX_DEDUCTION;
+  }
+
+  if (!document.querySelector('meta[name="viewport" i]')?.getAttribute('content')?.trim()) {
+    issues.push({
+      type: 'Viewport',
+      message: 'Missing viewport meta tag',
+      severity: 'medium',
+    });
+    suggestions.push('Add <meta name="viewport" content="width=device-width, initial-scale=1">');
+    score -= NO_VIEWPORT_DEDUCTION;
+  }
+
+  const vagueLinks = Array.from(document.querySelectorAll('a[href]')).filter(
+    (link) =>
+      VAGUE_LINK_TEXT.has(
+        (link.textContent ?? '')
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N}\s]/gu, '')
+          .replace(/\s+/g, ' ')
+          .trim()
+      )
+  );
+  const firstVagueLink = vagueLinks[0];
+  if (firstVagueLink) {
+    issues.push({
+      type: 'Link Text',
+      message: `${vagueLinks.length} links have non-descriptive text`,
+      severity: 'low',
+      selector: getCssSelector(firstVagueLink),
+      htmlSnippet: getHtmlSnippet(firstVagueLink),
+    });
+    suggestions.push('Replace link text such as "click here" or "read more" with text that describes the destination');
+    score -= Math.min(VAGUE_LINK_CAP, vagueLinks.length * VAGUE_LINK_DEDUCTION);
   }
 
   // Check for canonical URL

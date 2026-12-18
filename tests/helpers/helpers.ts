@@ -34,6 +34,13 @@ export function appendMeta(attrs: Record<string, string>): HTMLMetaElement {
   return meta;
 }
 
+export function appendViewport(): HTMLMetaElement {
+  return appendMeta({
+    name: 'viewport',
+    content: 'width=device-width, initial-scale=1',
+  });
+}
+
 export function appendLink(attrs: Record<string, string>): HTMLLinkElement {
   const link = document.createElement('link');
   for (const [k, v] of Object.entries(attrs)) link.setAttribute(k, v);
