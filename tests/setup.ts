@@ -20,6 +20,10 @@ const chromeMock = {
       get: jest.fn(),
       set: jest.fn(),
     },
+    session: {
+      get: jest.fn().mockResolvedValue({}),
+      set: jest.fn().mockResolvedValue(undefined),
+    },
   },
 };
 

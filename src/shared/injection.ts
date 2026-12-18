@@ -3,4 +3,5 @@ export const ANALYZER_GLOBAL = '__webQualityAnalyzer';
 
 export interface InjectedAnalyzer {
   analyze(settings: unknown): unknown;
+  highlight(selector: unknown): boolean;
 }

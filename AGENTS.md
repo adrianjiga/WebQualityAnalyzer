@@ -46,6 +46,7 @@ WebQualityAnalyzer ships **two products from one source tree**: a Chrome and Fir
 
 - `content.ts` — thin orchestrator: validates settings, exposes `analyzeWithSettings` on `globalThis[ANALYZER_GLOBAL]`, delegates to `analyze.ts`, re-exports types
 - `analyze.ts` — `performQualityAnalysis`: runs the enabled analyzers and folds the scores. **Deliberately separate from `content.ts`**, which assigns the injected analyzer to `globalThis` at module scope — importing that outside the extension fires the side effect. Keeping the analysis here is what lets `src/index.ts` expose it to any caller with a DOM
+- `highlight.ts` — `highlightElement(selector)`: resolves a reported selector with `resolveSelector`, scrolls to the element and outlines it for 2.5 s, then restores its inline style. Extension-only; not exported from the library
 - `types.ts` — `AnalysisResult`, `CategoryResult`, `Issue` interface definitions
 - `utils.ts` — DOM helpers used by analyzers: `getCssSelector`, `getHtmlSnippet`, `escapeCssIdentifier`, `isRendered`, `isAriaHidden`, `styleOf`, `describeElements`, and the nested-content pair `createScope` / `queryAll`
 - `analyzers/accessibility.ts` — document language, missing alt text (images and image inputs), unlabelled inputs, empty links and buttons, heading hierarchy
@@ -64,6 +65,7 @@ For an element inside a shadow root or frame, `getCssSelector` returns `<host se
 - `popup.ts` — UI logic: tab switching, result rendering, expandable issue panels, settings UI wiring (`initSettings`, `populateSettingsUI`, `collectSettings`, `attachSettingsListeners`)
 - `popup.css` — all popup styles (no inline CSS)
 - `utils.ts` — `escapeHtml`, `getScoreColor`, `exportResults`
+- `lastResult.ts` — `saveLastResult` / `loadLastResult` keep the last analysis per tab in `browser.storage.session` (the 20 most recent), keyed by tab id and matched on URL. Does nothing where `storage.session` is missing (Firefox before 115)
 - `settings.ts` — `loadSettings`, `saveSettings`, `resetSettings` using `browser.storage.local`; deep-merges stored values with `DEFAULT_SETTINGS` on load to handle schema evolution
 
 ### Shared module layout
@@ -74,11 +76,13 @@ For an element inside a shadow root or frame, `getCssSelector` returns `<host se
 - `settings.ts` — analyzer settings interfaces, frozen `DEFAULT_SETTINGS`, numeric `SETTING_LIMITS`, and `STORAGE_KEY`. Every score deduction is a setting; analyzers contain no numeric deductions.
 
 **Adding a setting** takes three edits: the interface, `DEFAULT_SETTINGS` and `SETTING_LIMITS` in `src/shared/settings.ts`; the analyzer that reads it; and an `<input type="number" id="settings-<a11y|seo|perf>-<key>">` with matching `min`/`max` in `src/popup.html`. `populateSettingsUI`, `collectSettings` and the `setupPopupDOM` fixture iterate `SETTING_LIMITS`, so they need no change. `settings.deductions.test.ts` fails if the limits or the popup input are missing.
-- `injection.ts` — `CONTENT_SCRIPT_FILE`, `ANALYZER_GLOBAL`, and the `InjectedAnalyzer` interface shared by the popup and the content script
+- `injection.ts` — `CONTENT_SCRIPT_FILE`, `ANALYZER_GLOBAL`, and the `InjectedAnalyzer` interface (`analyze`, `highlight`) shared by the popup and the content script
 
 ### Communication Flow
 
 Popup → `browser.scripting.executeScript({ files: ['content.bundle.js'] })` → second `executeScript({ func, args: [ANALYZER_GLOBAL, settings] })` calls `globalThis[ANALYZER_GLOBAL].analyze(settings)` in the page → `AnalysisResult` comes back as the injection result → Popup renders
+
+"Show on page" uses the same two-step injection, calling `globalThis[ANALYZER_GLOBAL].highlight(selector)`. After a successful analysis the popup stores the result with `saveLastResult`; on open, `restoreLastResult` shows it again if the active tab's id and URL still match.
 
 The popup reads settings from `browser.storage.local` (in parallel with the first injection) and passes them as the function argument. The content script validates settings at runtime, uses defaults for missing or malformed settings, and discards settings after each analysis.
 
@@ -202,6 +206,8 @@ Actions are pinned to commit SHAs for supply-chain security. Dependabot is confi
 | `tests/unit/content.accessibility.test.ts` | `analyzeAccessibility` — all accessibility checks                                                                   |
 | `tests/unit/content.seo.test.ts`           | `analyzeSEO` — all SEO checks                                                                                       |
 | `tests/unit/content.performance.test.ts`   | `analyzePerformance` — all performance checks                                                                       |
+| `tests/unit/content.highlight.test.ts`     | `resolveSelector` (plain, shadow root, frame, missing, invalid) and `highlightElement`, including the injected global's `highlight` |
+| `tests/unit/popup.locate.test.ts`          | Last-result storage (tab and URL match, 20-entry cap, missing `storage.session`), `restoreLastResult`, and the "Show on page" button and `locateElement` |
 | `tests/unit/popup.actions.test.ts`         | `runAnalysis`, `exportResults`, `switchTab`                                                                         |
 | `tests/unit/popup.display.test.ts`         | `displayResults`, `displayCategoryContent`, `showLoadingState`, `showError`, expandable issue panels                |
 | `tests/unit/popup.ui.test.ts`              | `updatePageInfo`, `getScoreColor`, score color thresholds                                                           |
@@ -221,7 +227,7 @@ The enforced coverage threshold is 80% for statements, branches, functions, and 
 
 `webextension-polyfill` is intercepted in tests via `moduleNameMapper` in `jest.config.ts`, which redirects it to `tests/__mocks__/webextension-polyfill.ts`. That stub re-exports the global `chrome` mock, so `browser.*` calls in source files resolve to the same `jest.fn()` stubs.
 
-Chrome extension APIs (`chrome.*`) are mocked globally in `tests/setup.ts` (loaded via `setupFilesAfterEnv`). All `chrome.runtime`, `chrome.tabs`, and `chrome.storage.local` methods are `jest.fn()` so any module that calls them at import time won't throw in jsdom.
+Chrome extension APIs (`chrome.*`) are mocked globally in `tests/setup.ts` (loaded via `setupFilesAfterEnv`). All `chrome.runtime`, `chrome.tabs`, `chrome.storage.local` and `chrome.storage.session` methods are `jest.fn()` so any module that calls them at import time won't throw in jsdom.
 
 ### Key patterns
 

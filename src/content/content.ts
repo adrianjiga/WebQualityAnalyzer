@@ -1,5 +1,6 @@
 // Content script for WebQualityAnalyzer extension
 import { performQualityAnalysis } from './analyze';
+import { highlightElement } from './highlight';
 import { AnalyzerSettings, DEFAULT_SETTINGS } from '../shared/settings';
 import { ANALYZER_GLOBAL, InjectedAnalyzer } from '../shared/injection';
 import type { AnalysisResult } from './types';
@@ -19,7 +20,11 @@ export function analyzeWithSettings(settings: unknown): AnalysisResult {
   );
 }
 
-const analyzer: InjectedAnalyzer = { analyze: analyzeWithSettings };
+const analyzer: InjectedAnalyzer = {
+  analyze: analyzeWithSettings,
+  highlight: (selector) =>
+    typeof selector === 'string' && highlightElement(selector),
+};
 (globalThis as Record<string, unknown>)[ANALYZER_GLOBAL] = analyzer;
 
 function isAnalyzerSettings(value: unknown): value is AnalyzerSettings {

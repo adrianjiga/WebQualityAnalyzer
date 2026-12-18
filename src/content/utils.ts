@@ -39,6 +39,24 @@ export function getCssSelector(el: Element): string {
     : selector;
 }
 
+export function resolveSelector(selector: string): Element | null {
+  let root: ParentNode | null = document;
+  let found: Element | null = null;
+  for (const part of selector.split(NESTED_SELECTOR_SEPARATOR)) {
+    if (!root) return null;
+    try {
+      found = root.querySelector(part);
+    } catch {
+      return null;
+    }
+    if (!found) return null;
+    root =
+      found.shadowRoot ??
+      (found.localName === 'iframe' ? frameDocument(found) : null);
+  }
+  return found;
+}
+
 function getContainingElement(el: Element): Element | null {
   const root = el.getRootNode();
   if ('host' in root) return (root as ShadowRoot).host;

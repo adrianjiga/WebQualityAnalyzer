@@ -24,6 +24,8 @@ The analyzers are pure DOM logic with no extension coupling, which is what makes
 - **Web components and embedded frames** — checks reach inside open shadow roots, and the accessibility checks also cover same-origin iframes
 - **Overall score** — 0–100 average across enabled categories
 - **Expandable issue panels** — each issue expands to list the CSS selector and HTML snippet of every offending element (the first 25)
+- **Show on page** — each listed element has a button that scrolls the page to it and outlines it for a moment
+- **Results survive closing the popup** — reopening it on the same page shows the last analysis until the browser session ends
 - **Perfect Score** — each category shows a "Perfect Score!" banner when it passes all checks with no suggestions
 - **Settings tab** — configure each analyzer: toggle on/off and adjust all scoring thresholds; settings persist via `browser.storage.local`
 - **Export** — download the full analysis as a JSON file
@@ -123,6 +125,7 @@ cy.readFile('node_modules/webqualityanalyzer/dist/lib/wqa.js').then((src) => {
 | `analyzeAccessibility` / `analyzeSEO` / `analyzePerformance` | Individual analyzers, each returning a `CategoryResult`. |
 | `getCssSelector(el)` / `getHtmlSnippet(el)` | DOM helpers used to locate offending elements. |
 | `DEFAULT_SETTINGS` | Every default threshold. |
+| `resolveSelector(selector)` | Turns a reported selector back into the element, following ` >>> ` into shadow roots and same-origin frames. Returns `null` if it is gone. |
 | `NESTED_SELECTOR_SEPARATOR` | The ` >>> ` that joins a shadow host or frame to the path inside it. |
 | `MAX_ISSUE_ELEMENTS` | How many elements an issue lists (25). `count` always holds the full total. |
 
@@ -138,7 +141,7 @@ const emptyLinks = issues.find((issue) => issue.ruleId === 'link-name');
 // emptyLinks.elements -> [{ selector, htmlSnippet }, ...] for the first 25
 ```
 
-An element inside a shadow root or a same-origin iframe gets a selector made of two parts joined by `NESTED_SELECTOR_SEPARATOR` (` >>> `): the host or frame element, then the path inside it, for example `my-card#promo >>> div.media > img`. It is not a valid CSS selector on its own; split on the separator and query each part in turn.
+An element inside a shadow root or a same-origin iframe gets a selector made of two parts joined by `NESTED_SELECTOR_SEPARATOR` (` >>> `): the host or frame element, then the path inside it, for example `my-card#promo >>> div.media > img`. It is not a valid CSS selector on its own; pass it to `resolveSelector` to get the element back.
 
 Not covered: closed shadow roots, cross-origin iframes, and (for SEO and performance) any iframe, since a framed document is a separate page.
 

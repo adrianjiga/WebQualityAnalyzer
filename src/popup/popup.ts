@@ -9,6 +9,7 @@ import type {
 import { browser } from '../shared/browser';
 import { escapeHtml, getScoreColor, exportResults } from './utils';
 import { loadSettings, saveSettings, resetSettings } from './settings';
+import { loadLastResult, saveLastResult } from './lastResult';
 import { AnalyzerSettings, DEFAULT_SETTINGS, SETTING_LIMITS } from '../shared/settings';
 import {
   ANALYZER_GLOBAL,
@@ -71,8 +72,77 @@ export function initializePopup(): void {
     }
   });
 
+  document.addEventListener('click', (event) => {
+    const button = (event.target as Element | null)?.closest?.('.issue-locate');
+    if (button) void locateElement(button as HTMLButtonElement);
+  });
+
   // Settings
   initSettings();
+  void restoreLastResult();
+}
+
+export async function restoreLastResult(): Promise<void> {
+  try {
+    const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+    if (!tab?.id || !tab.url || currentAnalysis) return;
+    const stored = await loadLastResult(tab.id, tab.url);
+    if (!isAnalysisResult(stored) || currentAnalysis) return;
+    currentAnalysis = stored;
+    updatePageInfo(tab.url);
+    showRestoredNote(stored.pageInfo.timestamp);
+    displayResults(stored);
+    (document.getElementById('export-btn') as HTMLButtonElement).disabled = false;
+  } catch {
+    // Nothing to restore.
+  }
+}
+
+function showRestoredNote(timestamp: string): void {
+  const pageInfo = document.getElementById('page-info');
+  if (!pageInfo) return;
+  const note = document.createElement('div');
+  note.id = 'page-restored-note';
+  note.className = 'page-restored-note';
+  const time = new Date(timestamp).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  note.textContent = `Showing the analysis from ${time}. Analyze again to refresh.`;
+  pageInfo.appendChild(note);
+}
+
+export async function locateElement(button: HTMLButtonElement): Promise<void> {
+  const selector = button.dataset.selector;
+  if (!selector) return;
+  let found = false;
+  try {
+    const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+    if (tab?.id) {
+      const target = { tabId: tab.id };
+      await browser.scripting.executeScript({
+        target,
+        files: [CONTENT_SCRIPT_FILE],
+      });
+      const [injection] = await browser.scripting.executeScript({
+        target,
+        func: runInjectedHighlight,
+        args: [ANALYZER_GLOBAL, selector],
+      });
+      found = injection?.result === true;
+    }
+  } catch {
+    found = false;
+  }
+  button.textContent = found ? 'Shown on page' : 'Not found on page';
+  window.setTimeout(() => {
+    button.textContent = 'Show on page';
+  }, 2000);
+}
+
+function runInjectedHighlight(globalName: string, selector: string): boolean {
+  const scope = globalThis as unknown as Record<string, InjectedAnalyzer>;
+  return scope[globalName].highlight(selector);
 }
 
 if (document.readyState === 'loading') {
@@ -97,6 +167,7 @@ export async function runAnalysis(): Promise<void> {
   const pageUrl = document.getElementById('page-url') as HTMLDivElement;
   pageInfo.style.display = 'none';
   pageUrl.textContent = '';
+  document.getElementById('page-restored-note')?.remove();
 
   // Show loading state
   showLoadingState();
@@ -138,6 +209,7 @@ export async function runAnalysis(): Promise<void> {
       const response = rawResponse;
       currentAnalysis = response;
       displayResults(response);
+      saveLastResult(tab.id, tab.url, response).catch(() => {});
       exportButton.disabled = false;
     } else {
       throw new Error('The active tab is unavailable.');
@@ -510,6 +582,7 @@ function renderIssueElements(issue: Issue): string {
         <li class="issue-element">
           ${element.selector ? `<div class="issue-detail-label">CSS Selector</div><code class="issue-selector">${escapeHtml(element.selector)}</code>` : ''}
           ${element.htmlSnippet ? `<div class="issue-detail-label">Element</div><code class="issue-snippet">${escapeHtml(element.htmlSnippet)}</code>` : ''}
+          ${element.selector ? `<button type="button" class="issue-locate" data-selector="${escapeHtml(element.selector)}">Show on page</button>` : ''}
         </li>`
     )
     .join('');
