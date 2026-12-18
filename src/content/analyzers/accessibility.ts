@@ -5,6 +5,7 @@ import {
   DEFAULT_SETTINGS,
 } from '../../shared/settings';
 
+const BUTTON_INPUT_TYPES = new Set(['submit', 'button', 'reset', 'image']);
 const DECORATIVE_ROLES = new Set(['presentation', 'none']);
 
 function hasAriaName(el: Element): boolean {
@@ -57,19 +58,16 @@ export function analyzeAccessibility(
     'input:not([type="hidden"]), textarea, select'
   );
   const inputsWithoutLabels = Array.from(inputs).filter((input) => {
-    const ariaLabel = input.getAttribute('aria-label')?.trim();
-    const labelledBy = input
-      .getAttribute('aria-labelledby')
-      ?.trim()
-      .split(/\s+/)
-      .some((id) => {
-        const label = document.getElementById(id);
-        return Boolean(label?.textContent?.trim());
-      });
-    const hasAssociatedLabel = Array.from(
-      document.getElementsByTagName('label')
-    ).some((label) => label.htmlFor === input.id || label.contains(input));
-    return !hasAssociatedLabel && !ariaLabel && !labelledBy;
+    const control = input as HTMLInputElement;
+    if (
+      input.tagName === 'INPUT' &&
+      BUTTON_INPUT_TYPES.has(control.type.toLowerCase())
+    ) {
+      return false;
+    }
+    if (hasAriaName(input) || input.getAttribute('title')?.trim()) return false;
+    if (control.labels && control.labels.length > 0) return false;
+    return isExposed(input);
   });
   if (inputsWithoutLabels.length > 0) {
     const firstInput = inputsWithoutLabels[0] as Element;

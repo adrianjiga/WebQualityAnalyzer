@@ -273,6 +273,38 @@ describe('analyzeAccessibility', () => {
       ).toBe(true);
     });
 
+    it('is not masked by an unrelated label that has no for attribute', () => {
+      const label = document.createElement('label');
+      label.textContent = 'Search';
+      label.appendChild(appendInput('search'));
+      document.body.appendChild(label);
+      appendInput('text');
+      appendInput('email');
+      const issue = analyzeAccessibility().issues.find(
+        (i) => i.type === 'Form Accessibility'
+      );
+      expect(issue?.message).toContain('2 form inputs');
+    });
+
+    it.each(['submit', 'button', 'reset', 'image'])(
+      'does not ask for a label on input type="%s"',
+      (type) => {
+        appendInput(type);
+        expect(analyzeAccessibility().issues).toHaveLength(0);
+      }
+    );
+
+    it('accepts a title attribute as the accessible name', () => {
+      appendInput('search').title = 'Search';
+      expect(analyzeAccessibility().issues).toHaveLength(0);
+    });
+
+    it('skips inputs that are not rendered', () => {
+      appendInput('text').hidden = true;
+      appendInput('text').style.display = 'none';
+      expect(analyzeAccessibility().issues).toHaveLength(0);
+    });
+
     it('deducts 4 points per unlabelled input', () => {
       appendInput('text');
       appendInput('text');
