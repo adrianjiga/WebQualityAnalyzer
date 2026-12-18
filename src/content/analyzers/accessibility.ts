@@ -1,9 +1,26 @@
 import type { CategoryResult, Issue } from '../types';
-import { getCssSelector, getHtmlSnippet } from '../utils';
+import { getCssSelector, getHtmlSnippet, isRendered } from '../utils';
 import {
   AccessibilitySettings,
   DEFAULT_SETTINGS,
 } from '../../shared/settings';
+
+const DECORATIVE_ROLES = new Set(['presentation', 'none']);
+
+function hasAriaName(el: Element): boolean {
+  if (el.getAttribute('aria-label')?.trim()) return true;
+  return Boolean(
+    el
+      .getAttribute('aria-labelledby')
+      ?.trim()
+      .split(/\s+/)
+      .some((id) => document.getElementById(id)?.textContent?.trim())
+  );
+}
+
+function isExposed(el: Element): boolean {
+  return !el.closest('[aria-hidden="true"]') && isRendered(el);
+}
 
 export function analyzeAccessibility(
   settings: AccessibilitySettings = DEFAULT_SETTINGS.accessibility
@@ -16,7 +33,11 @@ export function analyzeAccessibility(
   const images = document.querySelectorAll('img');
   const imagesWithoutAlt = Array.from(images).filter(
     (img) =>
-      !img.hasAttribute('alt') || (img.alt.length > 0 && img.alt.trim() === '')
+      (!img.hasAttribute('alt') ||
+        (img.alt.length > 0 && img.alt.trim() === '')) &&
+      !DECORATIVE_ROLES.has(img.getAttribute('role')?.trim().toLowerCase() ?? '') &&
+      !hasAriaName(img) &&
+      isExposed(img)
   );
   if (imagesWithoutAlt.length > 0) {
     const firstImg = imagesWithoutAlt[0];

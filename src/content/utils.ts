@@ -56,3 +56,14 @@ export function escapeCssIdentifier(value: string): string {
     })
     .join('');
 }
+
+export function isRendered(el: Element): boolean {
+  if (typeof el.checkVisibility === 'function') {
+    return el.checkVisibility({ visibilityProperty: true });
+  }
+  for (let current: Element | null = el; current; current = current.parentElement) {
+    if (current.hasAttribute('hidden')) return false;
+    if (getComputedStyle(current).display === 'none') return false;
+  }
+  return getComputedStyle(el).visibility !== 'hidden';
+}

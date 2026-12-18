@@ -48,6 +48,52 @@ describe('analyzeAccessibility', () => {
       ).toBe(false);
     });
 
+    it('accepts an image named by aria-label', () => {
+      appendImg('x.jpg').setAttribute('aria-label', 'Image unavailable');
+      expect(analyzeAccessibility().issues).toHaveLength(0);
+    });
+
+    it('accepts an image named by aria-labelledby', () => {
+      const caption = document.createElement('span');
+      caption.id = 'caption';
+      caption.textContent = 'Team photo';
+      document.body.appendChild(caption);
+      appendImg('x.jpg').setAttribute('aria-labelledby', 'caption');
+      expect(analyzeAccessibility().issues).toHaveLength(0);
+    });
+
+    it.each(['presentation', 'none'])('skips an image with role="%s"', (role) => {
+      appendImg('x.jpg').setAttribute('role', role);
+      expect(analyzeAccessibility().issues).toHaveLength(0);
+    });
+
+    it('skips an image inside an aria-hidden subtree', () => {
+      const wrapper = document.createElement('div');
+      wrapper.setAttribute('aria-hidden', 'true');
+      wrapper.appendChild(appendImg('x.jpg'));
+      document.body.appendChild(wrapper);
+      expect(analyzeAccessibility().issues).toHaveLength(0);
+    });
+
+    it('skips images that are not rendered', () => {
+      appendImg('a.jpg').hidden = true;
+      appendImg('b.jpg').style.visibility = 'hidden';
+      const wrapper = document.createElement('div');
+      wrapper.style.display = 'none';
+      wrapper.appendChild(appendImg('c.jpg'));
+      document.body.appendChild(wrapper);
+      expect(analyzeAccessibility().issues).toHaveLength(0);
+    });
+
+    it('uses the browser visibility check when it is available', () => {
+      const img = appendImg('x.jpg');
+      img.checkVisibility = jest.fn().mockReturnValue(false);
+      expect(analyzeAccessibility().issues).toHaveLength(0);
+      expect(img.checkVisibility).toHaveBeenCalledWith({
+        visibilityProperty: true,
+      });
+    });
+
     it('deducts 3 points per image without alt text', () => {
       appendImg('a.jpg');
       appendImg('b.jpg');
