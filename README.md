@@ -20,7 +20,7 @@ The analyzers are pure DOM logic with no extension coupling, which is what makes
 
 - **Accessibility** — detects a missing page language, missing alt text, unlabelled form inputs, empty links and buttons, and broken heading hierarchy
 - **SEO** — checks page title length, meta description, H1 presence, `noindex`, viewport, non-descriptive link text, canonical URL, and Open Graph tags
-- **Performance** — flags oversized images, missing lazy-loading, excessive external resources, and inline styles
+- **Performance** — measures largest contentful paint, layout shift, server response time, transferred bytes and request count on the current load, and flags oversized images, missing lazy-loading, excessive external resources, and inline styles
 - **Overall score** — 0–100 average across enabled categories
 - **Expandable issue panels** — each issue expands to list the CSS selector and HTML snippet of every offending element (the first 25)
 - **Perfect Score** — each category shows a "Perfect Score!" banner when it passes all checks with no suggestions
@@ -140,7 +140,16 @@ const emptyLinks = issues.find((issue) => issue.ruleId === 'link-name');
 |---|---|
 | Accessibility | `html-lang`, `image-alt`, `label`, `link-name`, `button-name`, `heading-order` |
 | SEO | `title-missing`, `title-too-short`, `title-too-long`, `meta-description-missing`, `meta-description-too-short`, `meta-description-too-long`, `h1-missing`, `h1-multiple`, `noindex`, `viewport`, `link-text` |
-| Performance | `image-size`, `lazy-loading`, `external-resources`, `inline-styles`, `external-links` |
+| Performance | `largest-contentful-paint`, `layout-shift`, `time-to-first-byte`, `page-weight`, `request-count`, `image-oversized`, `image-size`, `lazy-loading`, `external-resources`, `inline-styles`, `external-links` |
+
+The performance category also returns the raw measurements, whether or not they breach a threshold:
+
+```js
+const { metrics } = WebQualityAnalyzer.analyzePage().categories.performance;
+// { lcpMs: 1240, cls: 0.02, ttfbMs: 180, transferKb: 912, requestCount: 47 }
+```
+
+They describe **the load that already happened** in that tab, so they vary with network, cache and device; treat them as a lab reading, not field data. A field is absent when the browser does not expose it: Firefox has no layout-shift entries, so `cls` and the `layout-shift` rule are skipped there. `transferKb` is a lower bound, because cached responses and cross-origin resources without `Timing-Allow-Origin` report zero bytes.
 
 Every scoring threshold is data, not a constant, so a caller can tighten or relax the rules without forking the analyzers. Overrides merge **per category** over `DEFAULT_SETTINGS`:
 

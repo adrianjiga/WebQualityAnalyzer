@@ -50,7 +50,8 @@ WebQualityAnalyzer ships **two products from one source tree**: a Chrome and Fir
 - `utils.ts` — `getCssSelector`, `getHtmlSnippet`, `escapeCssIdentifier` and `isRendered` DOM helpers used by analyzers
 - `analyzers/accessibility.ts` — document language, missing alt text (images and image inputs), unlabelled inputs, empty links and buttons, heading hierarchy
 - `analyzers/seo.ts` — title length, meta description, H1, `noindex`, viewport, non-descriptive link text, canonical, Open Graph
-- `analyzers/performance.ts` — oversized images, lazy-loading, external resources, inline styles
+- `metrics.ts` — `readPageMetrics` (server response, transferred bytes, request count, largest contentful paint, layout shift) and `cumulativeLayoutShift`. Reads only what already happened: Navigation and Resource Timing via `performance.getEntriesByType`, and buffered `largest-contentful-paint` / `layout-shift` entries via `observe({ buffered: true })` followed by a **synchronous `takeRecords()`**. That is what keeps `analyzePage` synchronous; verified in Chromium and Firefox. Entry types missing from `PerformanceObserver.supportedEntryTypes` are skipped (Firefox has no `layout-shift`), and the matching check is not run rather than reported as passing
+- `analyzers/performance.ts` — measured checks from `metrics.ts` (largest paint, layout shift, server response, page weight, request count), images larger than displayed, oversized images, lazy-loading, external resources, inline styles
 
 ### Popup module layout
 
@@ -100,6 +101,15 @@ export interface CategoryResult {
   score: number; // 0–100
   issues: Issue[];
   suggestions: string[];
+  metrics?: PageMetrics; // performance only; absent when nothing could be measured
+}
+
+export interface PageMetrics { // every field optional: present only if the browser exposes it
+  ttfbMs?: number;
+  lcpMs?: number;
+  cls?: number;
+  transferKb?: number;
+  requestCount?: number;
 }
 
 export interface Issue {
@@ -193,6 +203,7 @@ Actions are pinned to commit SHAs for supply-chain security. Dependabot is confi
 | `tests/unit/popup.ui.test.ts`              | `updatePageInfo`, `getScoreColor`, score color thresholds                                                           |
 | `tests/unit/background.test.ts`            | `browser.runtime.onInstalled` registration and callback                                                             |
 | `tests/unit/settings.storage.test.ts`      | `loadSettings`, `saveSettings`, `resetSettings` — empty storage → defaults, partial merge, save, reset             |
+| `tests/unit/content.metrics.test.ts`       | `readPageMetrics`, `cumulativeLayoutShift` session windows, each measured check and its thresholds, images larger than displayed, and the popup measurements card |
 | `tests/unit/issue.elements.test.ts`        | The full list of `ruleId`s, `count`/`elements` on element-level issues, the `MAX_ISSUE_ELEMENTS` cap, and the popup's per-element rows and "Showing N of M" note |
 | `tests/unit/settings.deductions.test.ts`   | Every deduction setting changes the score; every numeric setting has limits and a labelled popup input with matching bounds; stored settings that predate a setting load with its default |
 | `tests/unit/settings.ui.test.ts`           | `populateSettingsUI`, `collectSettings`, `attachSettingsListeners` — populate, collect, auto-save on change, toggle disabled state, stopPropagation on toggle click, reset button |
@@ -218,6 +229,8 @@ Chrome extension APIs (`chrome.*`) are mocked globally in `tests/setup.ts` (load
 - **DOM helpers**: all reusable DOM-construction functions live in `tests/helpers/helpers.ts`; popup fixtures (`buildCategory`, `buildResult`, `setupPopupDOM`) live in `tests/helpers/popup.ts`. Import from there rather than defining locally.
 - **DOM safety in tests**: use `document.createElement` and `appendChild` when constructing test DOM nodes; use `element.replaceChildren()` to clear fixtures.
 - **Baseline test page**: `tests/setup.ts` sets `<html lang="en">` before every test, and SEO tests append a viewport meta tag in `beforeEach`, so a page with no other content still scores 100. Remove them explicitly to test the Document Language and Viewport checks.
+- **Performance timeline in tests**: jsdom has no `performance.getEntriesByType` data and no `PerformanceObserver`, so the measured checks do nothing unless a test installs fakes. `content.metrics.test.ts` has a `mockTimeline(timeline, observable)` helper that stubs both and restores them in `afterEach`.
+- **Integer settings**: the popup truncates every numeric setting to an integer, so `layoutShiftThreshold` is stored as CLS × 100 (default `10` means 0.1).
 - **jsdom quirks**:
   - An SVG `<title>` computes to `display: none` (the HTML `title` rule matches it), so a link named only by an SVG title looks empty in jsdom but not in a browser.
   - There is no layout: every `getBoundingClientRect()` is zero, so all images count as inside the first viewport. Use `placeImagesAt(top)` to put them below the fold for the lazy-loading check.
