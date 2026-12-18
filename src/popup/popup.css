@@ -80,7 +80,7 @@ button:disabled {
     color 0.15s,
     background 0.15s;
   background: white;
-  border: 0;
+  border-width: 0 0 3px;
   border-radius: 0;
   cursor: pointer;
 }
