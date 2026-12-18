@@ -1,6 +1,18 @@
 import { analyzeAccessibility } from '../../src/content/analyzers/accessibility';
 import { appendImg, appendInput, appendHeading } from '../helpers/helpers';
 
+function append<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  attrs: Record<string, string> = {},
+  text = ''
+): HTMLElementTagNameMap[K] {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  el.textContent = text;
+  document.body.appendChild(el);
+  return el;
+}
+
 beforeEach(() => {
   document.head.replaceChildren();
   document.body.replaceChildren();
@@ -290,7 +302,9 @@ describe('analyzeAccessibility', () => {
       'does not ask for a label on input type="%s"',
       (type) => {
         appendInput(type);
-        expect(analyzeAccessibility().issues).toHaveLength(0);
+        expect(
+          analyzeAccessibility().issues.some((i) => i.type === 'Form Accessibility')
+        ).toBe(false);
       }
     );
 
@@ -439,6 +453,149 @@ describe('analyzeAccessibility', () => {
           (i) => i.type === 'Heading Hierarchy'
         )
       ).toBe(false);
+    });
+  });
+
+  // ── Document language ───────────────────────────────────────────────────────
+  describe('document language', () => {
+    it.each([null, '', '  '])('deducts 10 points when lang is %p', (lang) => {
+      if (lang === null) document.documentElement.removeAttribute('lang');
+      else document.documentElement.setAttribute('lang', lang);
+      const result = analyzeAccessibility();
+      const issue = result.issues.find((i) => i.type === 'Document Language');
+      expect(issue?.severity).toBe('high');
+      expect(result.score).toBe(90);
+      expect(result.suggestions).toContain(
+        'Set the lang attribute on the <html> element'
+      );
+    });
+
+    it('accepts a declared language', () => {
+      document.documentElement.lang = 'en-GB';
+      expect(analyzeAccessibility().issues).toHaveLength(0);
+    });
+  });
+
+  // ── Image inputs ────────────────────────────────────────────────────────────
+  describe('image inputs', () => {
+    it('flags an image input without alt in the alt-text check', () => {
+      appendInput('image');
+      const issue = analyzeAccessibility().issues.find(
+        (i) => i.type === 'Missing Alt Text'
+      );
+      expect(issue?.message).toBe('1 images missing alt text');
+    });
+
+    it.each(['alt', 'title', 'aria-label'])('accepts an image input named by %s', (attr) => {
+      appendInput('image').setAttribute(attr, 'Search');
+      expect(analyzeAccessibility().issues).toHaveLength(0);
+    });
+  });
+
+  // ── Empty links and buttons ─────────────────────────────────────────────────
+  describe('empty links', () => {
+    it('flags links with no text or accessible name', () => {
+      const first = append('a', { href: '/a' });
+      append('a', { href: '/b' }).appendChild(document.createElement('i'));
+      const decorative = document.createElement('img');
+      decorative.alt = '';
+      append('a', { href: '/c' }).appendChild(decorative);
+      const result = analyzeAccessibility();
+      const issue = result.issues.find((i) => i.type === 'Empty Links');
+      expect(issue?.message).toBe('3 links have no text or accessible name');
+      expect(issue?.severity).toBe('high');
+      expect(issue?.htmlSnippet).toBe(first.outerHTML);
+      expect(result.score).toBe(91);
+    });
+
+    it('caps the deduction at 15 points', () => {
+      for (let i = 0; i < 8; i++) append('a', { href: `/${i}` });
+      expect(analyzeAccessibility().score).toBe(85);
+    });
+
+    it('accepts links named by text, aria-label, title, image alt or a labelled child', () => {
+      append('a', { href: '/a' }, 'Home');
+      append('a', { href: '/b', 'aria-label': 'Cart' });
+      append('a', { href: '/c', title: 'Profile' });
+      const logo = document.createElement('img');
+      logo.alt = 'Acme';
+      append('a', { href: '/d' }).appendChild(logo);
+      const icon = document.createElement('span');
+      icon.setAttribute('aria-label', 'Search');
+      append('a', { href: '/e' }).appendChild(icon);
+      expect(analyzeAccessibility().issues).toHaveLength(0);
+    });
+
+    it('does not count text that is hidden from assistive technology', () => {
+      const icon = document.createElement('span');
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = 'image';
+      append('a', { href: '/a' }).appendChild(icon);
+      const hiddenText = document.createElement('span');
+      hiddenText.style.display = 'none';
+      hiddenText.textContent = '2';
+      append('a', { href: '/b' }).appendChild(hiddenText);
+      const hiddenLabel = document.createElement('span');
+      hiddenLabel.setAttribute('aria-hidden', 'true');
+      hiddenLabel.appendChild(document.createElement('i')).title = 'Up';
+      const link = append('a', { href: '/c' });
+      link.appendChild(document.createComment('icon'));
+      link.appendChild(hiddenLabel);
+      const issue = analyzeAccessibility().issues.find(
+        (i) => i.type === 'Empty Links'
+      );
+      expect(issue?.message).toBe('3 links have no text or accessible name');
+    });
+
+    it('counts text inside a display:contents wrapper', () => {
+      const wrapper = document.createElement('div');
+      wrapper.style.display = 'contents';
+      wrapper.textContent = 'Headline';
+      append('a', { href: '/a' }).appendChild(wrapper);
+      expect(analyzeAccessibility().issues).toHaveLength(0);
+    });
+
+    it('accepts a link named by the title of a child element', () => {
+      const arrow = document.createElement('div');
+      arrow.title = 'upvote';
+      append('a', { href: '/vote' }).appendChild(arrow);
+      expect(analyzeAccessibility().issues).toHaveLength(0);
+    });
+
+    it('ignores anchors without href and links that are not rendered', () => {
+      append('a');
+      append('a', { href: '/a', hidden: '' });
+      append('a', { href: '/b', 'aria-hidden': 'true' });
+      expect(analyzeAccessibility().issues).toHaveLength(0);
+    });
+  });
+
+  describe('empty buttons', () => {
+    it('flags buttons with no text or accessible name', () => {
+      append('button');
+      append('div', { role: 'button' });
+      append('input', { type: 'button' });
+      const result = analyzeAccessibility();
+      const issue = result.issues.find((i) => i.type === 'Empty Buttons');
+      expect(issue?.message).toBe('3 buttons have no text or accessible name');
+      expect(issue?.selector).toBe('body > button');
+      expect(result.score).toBe(91);
+    });
+
+    it('accepts named buttons and inputs with a built-in label', () => {
+      append('button', {}, 'Save');
+      append('button', { 'aria-label': 'Close' });
+      append('input', { type: 'button', value: 'Go' });
+      append('input', { type: 'button', title: 'Go' });
+      append('input', { type: 'button', 'aria-label': 'Go' });
+      append('input', { type: 'submit' });
+      append('input', { type: 'reset' });
+      expect(analyzeAccessibility().issues).toHaveLength(0);
+    });
+
+    it('ignores buttons that are not rendered', () => {
+      append('button', { hidden: '' });
+      expect(analyzeAccessibility().issues).toHaveLength(0);
     });
   });
 
