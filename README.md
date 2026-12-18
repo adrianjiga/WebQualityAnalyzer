@@ -15,6 +15,12 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/adrianjiga/WebQualityAnalyzer" alt="MIT license"></a>
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/popup-overview.png" alt="Popup overview: an overall score of 79 with a score and issue count for each category" width="270">
+  <img src="docs/screenshots/popup-issue.png" alt="Accessibility tab: a missing alt text issue expanded to show each element's selector, HTML and a Show on page button" width="270">
+  <img src="docs/screenshots/popup-settings.png" alt="Settings tab: adjustable score deductions for the accessibility checks" width="270">
+</p>
+
 One codebase, two ways to use it:
 
 - **Browser extension** for Chrome and Firefox (Manifest V3): open the popup on any page and get a scored report. See [Loading the extension](#loading-the-extension).
