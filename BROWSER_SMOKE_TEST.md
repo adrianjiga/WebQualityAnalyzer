@@ -1,6 +1,6 @@
 # Browser Extension Smoke Test
 
-Run this checklist after building the extension. Keep separate notes for Chrome and Firefox because their Manifest V3 background implementations differ.
+Run this checklist after building the extension. Keep separate notes for Chrome and Firefox.
 
 ## Prepare builds
 
@@ -21,7 +21,6 @@ Run this checklist after building the extension. Keep separate notes for Chrome 
 
 - [ ] Open `about:debugging` → **This Firefox**, load `dist/firefox/manifest.json` as a temporary add-on.
 - [ ] Repeat the normal-page analysis, report rendering, settings persistence, export, and restricted-page checks above.
-- [ ] Confirm the extension remains functional with the Firefox MV3 background scripts manifest configuration.
 
 ## Record results
 

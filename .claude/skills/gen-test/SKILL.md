@@ -15,7 +15,6 @@ The monolithic `content.test.ts` and `popup.test.ts` have been split into focuse
 - `tests/helpers/popup.ts` — shared DOM setup helpers for popup tests (import these instead of duplicating)
 
 **Module load-time side effects**
-- `background.ts`: use `jest.isolateModules` + `require()` to get a fresh execution per test; capture the registered listener in `beforeAll` before any `jest.clearAllMocks()` in `beforeEach` wipes it. Suppress lint with `// eslint-disable-next-line @typescript-eslint/no-require-imports`.
 - `content.ts`: capture the `chrome.runtime.onMessage` listener in `beforeAll` before `beforeEach` clears mocks.
 
 **CSS module mock**

@@ -32,7 +32,7 @@ The analyzers are pure DOM logic with no extension coupling, which is what makes
 
 ## Development setup
 
-**Prerequisites:** Node.js 20 LTS or later, npm
+**Prerequisites:** Node.js 22.18 or later (or 24.11 or later), npm
 
 ```bash
 npm install           # install dependencies
@@ -206,11 +206,10 @@ Coverage thresholds (all enforced): **80% statements, branches, functions, and l
 
 ## Architecture
 
-Four Webpack bundles from one source tree — three extension contexts plus the library:
+Three Webpack bundles from one source tree — two extension contexts plus the library:
 
 | Source | Bundle | Role |
 |--------|--------|------|
-| `src/background/background.ts` | `background.bundle.js` | Extension lifecycle events |
 | `src/content/content.ts` | `content.bundle.js` | Exposes the injected analyzer, delegates to `analyze.ts` |
 | `src/popup/popup.ts` | `popup.bundle.js` | Popup UI — injects and runs the content script, renders results |
 | `src/index.ts` | `dist/lib/wqa.js` | Library entry — the same analyzers, no extension dependency |
@@ -228,8 +227,10 @@ Shared types (`AnalysisResult`, `CategoryResult`, `Issue`) are defined in `src/c
 
 | File | Target | Notes |
 |------|--------|-------|
-| `src/manifest.chrome.json` | Chrome | MV3, `background.service_worker` |
-| `src/manifest.firefox.json` | Firefox | MV3, `background.scripts`, `browser_specific_settings.gecko` (min Firefox 109) |
+| `src/manifest.chrome.json` | Chrome | MV3 |
+| `src/manifest.firefox.json` | Firefox | MV3, `browser_specific_settings.gecko` (min Firefox 109) |
+
+Neither manifest declares a background script: the extension has nothing to do until the popup is opened.
 
 Webpack selects the correct manifest via `--env browser=chrome|firefox` and writes the build to `dist/chrome/` or `dist/firefox/`.
 
