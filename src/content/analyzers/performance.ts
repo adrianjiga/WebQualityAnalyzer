@@ -36,12 +36,16 @@ export function analyzePerformance(
     );
   }
 
-  // Check for images without loading attribute
-  const imagesWithoutLoading = Array.from(images).filter(img => !img.getAttribute('loading'));
+  // Check for below-the-fold images without loading attribute
+  const imagesWithoutLoading = Array.from(images).filter(
+    (img) =>
+      !img.getAttribute('loading') &&
+      img.getBoundingClientRect().top + window.scrollY >= window.innerHeight
+  );
   if (imagesWithoutLoading.length > settings.lazyLoadThreshold) {
     issues.push({
       type: 'Lazy Loading',
-      message: `${imagesWithoutLoading.length} images without lazy loading`,
+      message: `${imagesWithoutLoading.length} images below the fold without lazy loading`,
       severity: 'low'
     });
     suggestions.push('Add loading="lazy" to images below the fold');
@@ -94,7 +98,7 @@ export function analyzePerformance(
     score -= 5;
   }
 
-  // Check for external links without proper attributes
+  // Check for new-tab external links without rel=noopener
   const externalLinks = Array.from(document.querySelectorAll('a[href]')).filter(
     (link) => {
       const href = link.getAttribute('href');
@@ -112,15 +116,17 @@ export function analyzePerformance(
     }
   );
   const externalLinksWithoutRel = externalLinks.filter(
-    (link) => !link.getAttribute('rel')
+    (link) =>
+      link.getAttribute('target')?.trim().toLowerCase() === '_blank' &&
+      !/\b(noopener|noreferrer)\b/i.test(link.getAttribute('rel') ?? '')
   );
   if (externalLinksWithoutRel.length > 0) {
     issues.push({
       type: 'External Links',
-      message: `${externalLinksWithoutRel.length} external links without rel attributes`,
+      message: `${externalLinksWithoutRel.length} external links open a new tab without rel="noopener"`,
       severity: 'low'
     });
-    suggestions.push('Add rel="noopener noreferrer" to external links for security and performance');
+    suggestions.push('Add rel="noopener noreferrer" to external links that open in a new tab');
     score -= Math.min(settings.externalLinksDeductionCap, externalLinksWithoutRel.length);
   }
 

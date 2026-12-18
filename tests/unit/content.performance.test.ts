@@ -7,11 +7,17 @@ import {
   appendExternalScripts,
   appendExternalLinks,
   appendExternalAnchors,
+  placeImagesAt,
 } from '../helpers/helpers';
 
 beforeEach(() => {
   document.head.replaceChildren();
   document.body.replaceChildren();
+  placeImagesAt(window.innerHeight + 1000);
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
 });
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -175,6 +181,27 @@ describe('analyzePerformance', () => {
       ).toBe(false);
     });
 
+    it('does not flag images in the first viewport', () => {
+      jest.restoreAllMocks();
+      placeImagesAt(100);
+      appendImgs(10);
+      const result = analyzePerformance();
+      expect(result.issues.some((i) => i.type === 'Lazy Loading')).toBe(false);
+      expect(result.score).toBe(100);
+    });
+
+    it('measures the fold from the top of the document when scrolled', () => {
+      jest.restoreAllMocks();
+      placeImagesAt(-500);
+      Object.defineProperty(window, 'scrollY', { value: 5000, configurable: true });
+      appendImgs(4);
+      const flagged = analyzePerformance().issues.some(
+        (i) => i.type === 'Lazy Loading'
+      );
+      Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+      expect(flagged).toBe(true);
+    });
+
     it('adds a suggestion to use lazy loading', () => {
       appendImgs(4);
       expect(analyzePerformance().suggestions).toContain(
@@ -290,6 +317,7 @@ describe('analyzePerformance', () => {
     it('treats a lookalike hostname as external', () => {
       const link = document.createElement('a');
       link.href = 'https://example.com.attacker.test/page';
+      link.target = '_blank';
       document.body.appendChild(link);
 
       expect(
@@ -300,6 +328,7 @@ describe('analyzePerformance', () => {
     it('detects protocol-relative external URLs', () => {
       const link = document.createElement('a');
       link.setAttribute('href', '//external.example/path');
+      link.target = '_blank';
       document.body.appendChild(link);
 
       expect(
@@ -322,6 +351,21 @@ describe('analyzePerformance', () => {
       expect(
         analyzePerformance().issues.some((i) => i.type === 'External Links')
       ).toBe(false);
+    });
+
+    it('does not flag external links that stay in the same tab', () => {
+      appendExternalAnchors(5, false, null);
+      const result = analyzePerformance();
+      expect(result.issues.some((i) => i.type === 'External Links')).toBe(false);
+      expect(result.score).toBe(100);
+    });
+
+    it('flags a new-tab link whose rel lacks noopener and noreferrer', () => {
+      appendExternalAnchors(1);
+      document.querySelector('a')?.setAttribute('rel', 'nofollow');
+      expect(
+        analyzePerformance().issues.some((i) => i.type === 'External Links')
+      ).toBe(true);
     });
 
     it('flags external links without a rel attribute', () => {
@@ -356,7 +400,7 @@ describe('analyzePerformance', () => {
     it('adds a suggestion for security rel attributes', () => {
       appendExternalAnchors(1);
       expect(analyzePerformance().suggestions).toContain(
-        'Add rel="noopener noreferrer" to external links for security and performance'
+        'Add rel="noopener noreferrer" to external links that open in a new tab'
       );
     });
 
