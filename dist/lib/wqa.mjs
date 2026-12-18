@@ -385,6 +385,19 @@ const DEFAULT_SETTINGS = {
         lazyLoadDeduction: 10,
         inlineStylesDeduction: 5,
         externalLinkDeduction: 1,
+        lcpThresholdMs: 2500,
+        lcpDeduction: 15,
+        layoutShiftThreshold: 10,
+        layoutShiftDeduction: 10,
+        ttfbThresholdMs: 800,
+        ttfbDeduction: 10,
+        pageWeightThresholdKb: 3000,
+        pageWeightDeduction: 10,
+        requestCountThreshold: 100,
+        requestCountDeduction: 5,
+        oversizedImageRatio: 2,
+        oversizedImageDeduction: 2,
+        oversizedImageCap: 10,
     },
 };
 const SETTING_LIMITS = {
@@ -432,6 +445,19 @@ const SETTING_LIMITS = {
         lazyLoadDeduction: [0, 100],
         inlineStylesDeduction: [0, 100],
         externalLinkDeduction: [0, 25],
+        lcpThresholdMs: [100, 60000],
+        lcpDeduction: [0, 100],
+        layoutShiftThreshold: [0, 1000],
+        layoutShiftDeduction: [0, 100],
+        ttfbThresholdMs: [1, 60000],
+        ttfbDeduction: [0, 100],
+        pageWeightThresholdKb: [1, 100000],
+        pageWeightDeduction: [0, 100],
+        requestCountThreshold: [1, 10000],
+        requestCountDeduction: [0, 100],
+        oversizedImageRatio: [1, 20],
+        oversizedImageDeduction: [0, 25],
+        oversizedImageCap: [0, 100],
     },
 };
 Object.freeze(DEFAULT_SETTINGS.accessibility);
@@ -624,10 +650,12 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony export */   analyzePerformance: () => (/* binding */ analyzePerformance)
 /* harmony export */ });
 /* harmony import */ var _utils__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(3);
-/* harmony import */ var _shared_settings__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(4);
+/* harmony import */ var _metrics__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(7);
+/* harmony import */ var _shared_settings__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(4);
 
 
-function analyzePerformance(settings = _shared_settings__WEBPACK_IMPORTED_MODULE_1__.DEFAULT_SETTINGS.performance) {
+
+function analyzePerformance(settings = _shared_settings__WEBPACK_IMPORTED_MODULE_2__.DEFAULT_SETTINGS.performance) {
     const issues = [];
     const suggestions = [];
     let score = 100;
@@ -650,6 +678,76 @@ function analyzePerformance(settings = _shared_settings__WEBPACK_IMPORTED_MODULE
     }
     if (imagesWithUnknownDimensions.length > 0) {
         suggestions.push(`${imagesWithUnknownDimensions.length} images could not be checked for intrinsic dimensions; verify they load successfully and inspect their source sizes`);
+    }
+    const pixelRatio = window.devicePixelRatio || 1;
+    const oversizedImages = Array.from(images).filter((img) => img.clientWidth > 0 &&
+        img.naturalWidth >
+            img.clientWidth * pixelRatio * settings.oversizedImageRatio);
+    if (oversizedImages.length > 0) {
+        issues.push({
+            ruleId: 'image-oversized',
+            type: 'Image Sizing',
+            message: `${oversizedImages.length} images are more than ${settings.oversizedImageRatio}x larger than displayed`,
+            severity: 'low',
+            ...(0,_utils__WEBPACK_IMPORTED_MODULE_0__.describeElements)(oversizedImages),
+        });
+        suggestions.push('Serve images at the size they are displayed, using srcset for high-density screens');
+        score -= Math.min(settings.oversizedImageCap, oversizedImages.length * settings.oversizedImageDeduction);
+    }
+    const { metrics, lcpElement } = (0,_metrics__WEBPACK_IMPORTED_MODULE_1__.readPageMetrics)();
+    if (metrics.lcpMs !== undefined && metrics.lcpMs > settings.lcpThresholdMs) {
+        issues.push({
+            ruleId: 'largest-contentful-paint',
+            type: 'Largest Contentful Paint',
+            message: `Largest content painted after ${metrics.lcpMs} ms (target ${settings.lcpThresholdMs} ms)`,
+            severity: metrics.lcpMs > 4000 ? 'high' : 'medium',
+            ...(lcpElement ? (0,_utils__WEBPACK_IMPORTED_MODULE_0__.describeElements)([lcpElement]) : {}),
+        });
+        suggestions.push('Speed up the largest element: preload it, avoid lazy-loading it, and reduce render-blocking resources');
+        score -= settings.lcpDeduction;
+    }
+    if (metrics.cls !== undefined &&
+        metrics.cls * 100 > settings.layoutShiftThreshold) {
+        issues.push({
+            ruleId: 'layout-shift',
+            type: 'Layout Shift',
+            message: `Cumulative layout shift is ${metrics.cls} (target ${settings.layoutShiftThreshold / 100})`,
+            severity: metrics.cls > 0.25 ? 'high' : 'medium',
+        });
+        suggestions.push('Reserve space for images, embeds and late-loading content with width and height or aspect-ratio');
+        score -= settings.layoutShiftDeduction;
+    }
+    if (metrics.ttfbMs !== undefined && metrics.ttfbMs > settings.ttfbThresholdMs) {
+        issues.push({
+            ruleId: 'time-to-first-byte',
+            type: 'Server Response',
+            message: `Server responded after ${metrics.ttfbMs} ms (target ${settings.ttfbThresholdMs} ms)`,
+            severity: 'medium',
+        });
+        suggestions.push('Reduce server response time with caching, a CDN, or faster back-end work');
+        score -= settings.ttfbDeduction;
+    }
+    if (metrics.transferKb !== undefined &&
+        metrics.transferKb > settings.pageWeightThresholdKb) {
+        issues.push({
+            ruleId: 'page-weight',
+            type: 'Page Weight',
+            message: `At least ${metrics.transferKb} KB transferred (target ${settings.pageWeightThresholdKb} KB)`,
+            severity: 'medium',
+        });
+        suggestions.push('Reduce transferred bytes: compress and resize images, and remove unused scripts and styles');
+        score -= settings.pageWeightDeduction;
+    }
+    if (metrics.requestCount !== undefined &&
+        metrics.requestCount > settings.requestCountThreshold) {
+        issues.push({
+            ruleId: 'request-count',
+            type: 'Request Count',
+            message: `${metrics.requestCount} network requests (target ${settings.requestCountThreshold})`,
+            severity: 'low',
+        });
+        suggestions.push('Reduce the number of requests by bundling, inlining small assets, or deferring non-critical ones');
+        score -= settings.requestCountDeduction;
     }
     // Check for below-the-fold images without loading attribute
     const imagesWithoutLoading = Array.from(images).filter((img) => !img.getAttribute('loading') &&
@@ -735,7 +833,90 @@ function analyzePerformance(settings = _shared_settings__WEBPACK_IMPORTED_MODULE
         suggestions.push('Add rel="noopener noreferrer" to external links that open in a new tab');
         score -= Math.min(settings.externalLinksDeductionCap, externalLinksWithoutRel.length * settings.externalLinkDeduction);
     }
-    return { score: Math.max(0, score), issues, suggestions };
+    return {
+        score: Math.max(0, score),
+        issues,
+        suggestions,
+        ...(Object.keys(metrics).length > 0 ? { metrics } : {}),
+    };
+}
+
+
+/***/ }),
+/* 7 */
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+__webpack_require__.r(__webpack_exports__);
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   cumulativeLayoutShift: () => (/* binding */ cumulativeLayoutShift),
+/* harmony export */   readPageMetrics: () => (/* binding */ readPageMetrics)
+/* harmony export */ });
+const SESSION_GAP_MS = 1000;
+const SESSION_MAX_MS = 5000;
+function bufferedEntries(type) {
+    if (typeof PerformanceObserver === 'undefined' ||
+        !PerformanceObserver.supportedEntryTypes?.includes(type)) {
+        return undefined;
+    }
+    try {
+        const observer = new PerformanceObserver(() => { });
+        observer.observe({ type, buffered: true });
+        const entries = observer.takeRecords();
+        observer.disconnect();
+        return entries;
+    }
+    catch {
+        return undefined;
+    }
+}
+function cumulativeLayoutShift(entries) {
+    let worst = 0;
+    let current = 0;
+    let windowStart = 0;
+    let previous = 0;
+    for (const entry of entries) {
+        if (entry.hadRecentInput)
+            continue;
+        if (current > 0 &&
+            entry.startTime - previous < SESSION_GAP_MS &&
+            entry.startTime - windowStart < SESSION_MAX_MS) {
+            current += entry.value;
+        }
+        else {
+            current = entry.value;
+            windowStart = entry.startTime;
+        }
+        previous = entry.startTime;
+        worst = Math.max(worst, current);
+    }
+    return Math.round(worst * 1000) / 1000;
+}
+function readPageMetrics() {
+    const metrics = {};
+    let lcpElement;
+    if (typeof performance !== 'undefined' &&
+        typeof performance.getEntriesByType === 'function') {
+        const navigation = performance.getEntriesByType('navigation')[0];
+        const resources = performance.getEntriesByType('resource');
+        if (navigation) {
+            if (navigation.responseStart > 0) {
+                metrics.ttfbMs = Math.round(navigation.responseStart);
+            }
+            const bytes = resources.reduce((total, resource) => total + (resource.transferSize || 0), navigation.transferSize || 0);
+            metrics.transferKb = Math.round(bytes / 1024);
+            metrics.requestCount = resources.length + 1;
+        }
+    }
+    const paints = bufferedEntries('largest-contentful-paint');
+    const lastPaint = paints?.[paints.length - 1];
+    if (lastPaint) {
+        metrics.lcpMs = Math.round(lastPaint.startTime);
+        lcpElement = lastPaint.element ?? undefined;
+    }
+    const shifts = bufferedEntries('layout-shift');
+    if (shifts)
+        metrics.cls = cumulativeLayoutShift(shifts);
+    return { metrics, lcpElement };
 }
 
 

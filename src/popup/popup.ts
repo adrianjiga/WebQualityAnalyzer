@@ -1,6 +1,11 @@
 // Popup script for WebQualityAnalyzer extension
 import './popup.css';
-import type { AnalysisResult, CategoryResult, Issue } from '../content/content';
+import type {
+  AnalysisResult,
+  CategoryResult,
+  Issue,
+  PageMetrics,
+} from '../content/content';
 import { browser } from '../shared/browser';
 import { escapeHtml, getScoreColor, exportResults } from './utils';
 import { loadSettings, saveSettings, resetSettings } from './settings';
@@ -188,7 +193,12 @@ function isAnalysisResult(value: unknown): value is AnalysisResult {
             )))
       ) &&
       Array.isArray(category.suggestions) &&
-      category.suggestions.every((suggestion: unknown) => typeof suggestion === 'string');
+      category.suggestions.every((suggestion: unknown) => typeof suggestion === 'string') &&
+      (category.metrics === undefined ||
+        (isRecord(category.metrics) &&
+          Object.values(category.metrics).every(
+            (metric) => typeof metric === 'number' && Number.isFinite(metric)
+          )));
   });
 }
 
@@ -459,6 +469,34 @@ export function attachSettingsListeners(): void {
   }
 }
 
+const METRIC_LABELS: Array<[keyof PageMetrics, string, string]> = [
+  ['lcpMs', 'Largest contentful paint', ' ms'],
+  ['cls', 'Cumulative layout shift', ''],
+  ['ttfbMs', 'Server response', ' ms'],
+  ['transferKb', 'Transferred', ' KB'],
+  ['requestCount', 'Requests', ''],
+];
+
+function renderMetrics(metrics: PageMetrics | undefined): string {
+  if (!metrics) return '';
+  const rows = METRIC_LABELS.filter(([key]) => metrics[key] !== undefined)
+    .map(
+      ([key, label, unit]) => `
+        <div class="measurement">
+          <dt>${label}</dt>
+          <dd>${escapeHtml(String(metrics[key]))}${unit}</dd>
+        </div>`
+    )
+    .join('');
+  if (!rows) return '';
+  return `
+    <div class="metric-card">
+      <div class="metric-title">📏 Measured on this load</div>
+      <dl class="measurements">${rows}</dl>
+    </div>
+  `;
+}
+
 function renderIssueElements(issue: Issue): string {
   const elements =
     issue.elements ??
@@ -495,6 +533,7 @@ export function displayCategoryContent(
         <div class="empty-state-success">Perfect Score!</div>
         <div>No issues found in this category</div>
       </div>
+      ${renderMetrics(category.metrics)}
     `;
     return;
   }
@@ -551,6 +590,8 @@ export function displayCategoryContent(
       </div>
     `;
   }
+
+  content += renderMetrics(category.metrics);
 
   container.innerHTML = content;
 }

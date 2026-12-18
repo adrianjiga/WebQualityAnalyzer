@@ -47,6 +47,19 @@ export interface PerformanceSettings {
   lazyLoadDeduction: number;
   inlineStylesDeduction: number;
   externalLinkDeduction: number;
+  lcpThresholdMs: number;
+  lcpDeduction: number;
+  layoutShiftThreshold: number;
+  layoutShiftDeduction: number;
+  ttfbThresholdMs: number;
+  ttfbDeduction: number;
+  pageWeightThresholdKb: number;
+  pageWeightDeduction: number;
+  requestCountThreshold: number;
+  requestCountDeduction: number;
+  oversizedImageRatio: number;
+  oversizedImageDeduction: number;
+  oversizedImageCap: number;
 }
 
 export interface AnalyzerSettings {
@@ -105,6 +118,19 @@ export const DEFAULT_SETTINGS: AnalyzerSettings = {
     lazyLoadDeduction: 10,
     inlineStylesDeduction: 5,
     externalLinkDeduction: 1,
+    lcpThresholdMs: 2500,
+    lcpDeduction: 15,
+    layoutShiftThreshold: 10,
+    layoutShiftDeduction: 10,
+    ttfbThresholdMs: 800,
+    ttfbDeduction: 10,
+    pageWeightThresholdKb: 3000,
+    pageWeightDeduction: 10,
+    requestCountThreshold: 100,
+    requestCountDeduction: 5,
+    oversizedImageRatio: 2,
+    oversizedImageDeduction: 2,
+    oversizedImageCap: 10,
   },
 };
 
@@ -153,6 +179,19 @@ export const SETTING_LIMITS = {
     lazyLoadDeduction: [0, 100],
     inlineStylesDeduction: [0, 100],
     externalLinkDeduction: [0, 25],
+    lcpThresholdMs: [100, 60000],
+    lcpDeduction: [0, 100],
+    layoutShiftThreshold: [0, 1000],
+    layoutShiftDeduction: [0, 100],
+    ttfbThresholdMs: [1, 60000],
+    ttfbDeduction: [0, 100],
+    pageWeightThresholdKb: [1, 100000],
+    pageWeightDeduction: [0, 100],
+    requestCountThreshold: [1, 10000],
+    requestCountDeduction: [0, 100],
+    oversizedImageRatio: [1, 20],
+    oversizedImageDeduction: [0, 25],
+    oversizedImageCap: [0, 100],
   },
 } as const;
 

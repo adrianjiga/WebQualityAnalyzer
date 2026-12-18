@@ -242,6 +242,58 @@
             <label for="settings-perf-externalLinkDeduction">Points per unsafe ext. link</label>
             <input type="number" id="settings-perf-externalLinkDeduction" min="0" max="25">
           </div>
+          <div class="settings-field">
+            <label for="settings-perf-lcpThresholdMs">Largest paint threshold (ms)</label>
+            <input type="number" id="settings-perf-lcpThresholdMs" min="100" max="60000">
+          </div>
+          <div class="settings-field">
+            <label for="settings-perf-lcpDeduction">Slow largest paint deduction</label>
+            <input type="number" id="settings-perf-lcpDeduction" min="0" max="100">
+          </div>
+          <div class="settings-field">
+            <label for="settings-perf-layoutShiftThreshold">Layout shift threshold (CLS ×100)</label>
+            <input type="number" id="settings-perf-layoutShiftThreshold" min="0" max="1000">
+          </div>
+          <div class="settings-field">
+            <label for="settings-perf-layoutShiftDeduction">Layout shift deduction</label>
+            <input type="number" id="settings-perf-layoutShiftDeduction" min="0" max="100">
+          </div>
+          <div class="settings-field">
+            <label for="settings-perf-ttfbThresholdMs">Server response threshold (ms)</label>
+            <input type="number" id="settings-perf-ttfbThresholdMs" min="1" max="60000">
+          </div>
+          <div class="settings-field">
+            <label for="settings-perf-ttfbDeduction">Slow server response deduction</label>
+            <input type="number" id="settings-perf-ttfbDeduction" min="0" max="100">
+          </div>
+          <div class="settings-field">
+            <label for="settings-perf-pageWeightThresholdKb">Page weight threshold (KB)</label>
+            <input type="number" id="settings-perf-pageWeightThresholdKb" min="1" max="100000">
+          </div>
+          <div class="settings-field">
+            <label for="settings-perf-pageWeightDeduction">Page weight deduction</label>
+            <input type="number" id="settings-perf-pageWeightDeduction" min="0" max="100">
+          </div>
+          <div class="settings-field">
+            <label for="settings-perf-requestCountThreshold">Request count threshold</label>
+            <input type="number" id="settings-perf-requestCountThreshold" min="1" max="10000">
+          </div>
+          <div class="settings-field">
+            <label for="settings-perf-requestCountDeduction">Request count deduction</label>
+            <input type="number" id="settings-perf-requestCountDeduction" min="0" max="100">
+          </div>
+          <div class="settings-field">
+            <label for="settings-perf-oversizedImageRatio">Oversized image ratio (×)</label>
+            <input type="number" id="settings-perf-oversizedImageRatio" min="1" max="20">
+          </div>
+          <div class="settings-field">
+            <label for="settings-perf-oversizedImageDeduction">Points per oversized image</label>
+            <input type="number" id="settings-perf-oversizedImageDeduction" min="0" max="25">
+          </div>
+          <div class="settings-field">
+            <label for="settings-perf-oversizedImageCap">Oversized image deduction cap</label>
+            <input type="number" id="settings-perf-oversizedImageCap" min="0" max="100">
+          </div>
         </div>
       </details>
 

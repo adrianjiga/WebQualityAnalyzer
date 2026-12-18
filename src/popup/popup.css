@@ -453,3 +453,25 @@ details[open] > .settings-section-header::before {
   font-size: 11px;
   color: #6b7280;
 }
+
+.measurements {
+  margin: 8px 0 0;
+}
+
+.measurement {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  font-size: 12px;
+}
+
+.measurement dt {
+  color: #4b5563;
+}
+
+.measurement dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

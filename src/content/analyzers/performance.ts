@@ -1,5 +1,6 @@
 import type { CategoryResult, Issue } from '../types';
 import { describeElements } from '../utils';
+import { readPageMetrics } from '../metrics';
 import { PerformanceSettings, DEFAULT_SETTINGS } from '../../shared/settings';
 
 export function analyzePerformance(
@@ -36,6 +37,95 @@ export function analyzePerformance(
     suggestions.push(
       `${imagesWithUnknownDimensions.length} images could not be checked for intrinsic dimensions; verify they load successfully and inspect their source sizes`
     );
+  }
+
+  const pixelRatio = window.devicePixelRatio || 1;
+  const oversizedImages = Array.from(images).filter(
+    (img) =>
+      img.clientWidth > 0 &&
+      img.naturalWidth >
+        img.clientWidth * pixelRatio * settings.oversizedImageRatio
+  );
+  if (oversizedImages.length > 0) {
+    issues.push({
+      ruleId: 'image-oversized',
+      type: 'Image Sizing',
+      message: `${oversizedImages.length} images are more than ${settings.oversizedImageRatio}x larger than displayed`,
+      severity: 'low',
+      ...describeElements(oversizedImages),
+    });
+    suggestions.push('Serve images at the size they are displayed, using srcset for high-density screens');
+    score -= Math.min(
+      settings.oversizedImageCap,
+      oversizedImages.length * settings.oversizedImageDeduction
+    );
+  }
+
+  const { metrics, lcpElement } = readPageMetrics();
+
+  if (metrics.lcpMs !== undefined && metrics.lcpMs > settings.lcpThresholdMs) {
+    issues.push({
+      ruleId: 'largest-contentful-paint',
+      type: 'Largest Contentful Paint',
+      message: `Largest content painted after ${metrics.lcpMs} ms (target ${settings.lcpThresholdMs} ms)`,
+      severity: metrics.lcpMs > 4000 ? 'high' : 'medium',
+      ...(lcpElement ? describeElements([lcpElement]) : {}),
+    });
+    suggestions.push('Speed up the largest element: preload it, avoid lazy-loading it, and reduce render-blocking resources');
+    score -= settings.lcpDeduction;
+  }
+
+  if (
+    metrics.cls !== undefined &&
+    metrics.cls * 100 > settings.layoutShiftThreshold
+  ) {
+    issues.push({
+      ruleId: 'layout-shift',
+      type: 'Layout Shift',
+      message: `Cumulative layout shift is ${metrics.cls} (target ${settings.layoutShiftThreshold / 100})`,
+      severity: metrics.cls > 0.25 ? 'high' : 'medium',
+    });
+    suggestions.push('Reserve space for images, embeds and late-loading content with width and height or aspect-ratio');
+    score -= settings.layoutShiftDeduction;
+  }
+
+  if (metrics.ttfbMs !== undefined && metrics.ttfbMs > settings.ttfbThresholdMs) {
+    issues.push({
+      ruleId: 'time-to-first-byte',
+      type: 'Server Response',
+      message: `Server responded after ${metrics.ttfbMs} ms (target ${settings.ttfbThresholdMs} ms)`,
+      severity: 'medium',
+    });
+    suggestions.push('Reduce server response time with caching, a CDN, or faster back-end work');
+    score -= settings.ttfbDeduction;
+  }
+
+  if (
+    metrics.transferKb !== undefined &&
+    metrics.transferKb > settings.pageWeightThresholdKb
+  ) {
+    issues.push({
+      ruleId: 'page-weight',
+      type: 'Page Weight',
+      message: `At least ${metrics.transferKb} KB transferred (target ${settings.pageWeightThresholdKb} KB)`,
+      severity: 'medium',
+    });
+    suggestions.push('Reduce transferred bytes: compress and resize images, and remove unused scripts and styles');
+    score -= settings.pageWeightDeduction;
+  }
+
+  if (
+    metrics.requestCount !== undefined &&
+    metrics.requestCount > settings.requestCountThreshold
+  ) {
+    issues.push({
+      ruleId: 'request-count',
+      type: 'Request Count',
+      message: `${metrics.requestCount} network requests (target ${settings.requestCountThreshold})`,
+      severity: 'low',
+    });
+    suggestions.push('Reduce the number of requests by bundling, inlining small assets, or deferring non-critical ones');
+    score -= settings.requestCountDeduction;
   }
 
   // Check for below-the-fold images without loading attribute
@@ -142,5 +232,10 @@ export function analyzePerformance(
     );
   }
 
-  return { score: Math.max(0, score), issues, suggestions };
+  return {
+    score: Math.max(0, score),
+    issues,
+    suggestions,
+    ...(Object.keys(metrics).length > 0 ? { metrics } : {}),
+  };
 }
