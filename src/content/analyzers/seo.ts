@@ -2,10 +2,6 @@ import type { CategoryResult, Issue } from '../types';
 import { getCssSelector, getHtmlSnippet } from '../utils';
 import { SeoSettings, DEFAULT_SETTINGS } from '../../shared/settings';
 
-const NOINDEX_DEDUCTION = 25;
-const NO_VIEWPORT_DEDUCTION = 10;
-const VAGUE_LINK_DEDUCTION = 1;
-const VAGUE_LINK_CAP = 10;
 const VAGUE_LINK_TEXT = new Set([
   'click here',
   'click this',
@@ -47,7 +43,7 @@ export function analyzeSEO(
       severity: 'medium'
     });
     suggestions.push('Make page title more descriptive (50-60 characters recommended)');
-    score -= 15;
+    score -= settings.shortTitleDeduction;
   } else if (title.length > settings.titleMaxLength) {
     issues.push({
       type: 'Page Title',
@@ -55,7 +51,7 @@ export function analyzeSEO(
       severity: 'low'
     });
     suggestions.push('Shorten page title to 50-60 characters for better search results');
-    score -= 5;
+    score -= settings.longTitleDeduction;
   }
 
   // Check for meta description
@@ -77,7 +73,7 @@ export function analyzeSEO(
         severity: 'medium'
       });
       suggestions.push('Expand meta description to 150-160 characters');
-      score -= 10;
+      score -= settings.shortMetaDescDeduction;
     } else if (content.length > settings.metaDescMaxLength) {
       issues.push({
         type: 'Meta Description',
@@ -85,7 +81,7 @@ export function analyzeSEO(
         severity: 'low'
       });
       suggestions.push('Shorten meta description to 150-160 characters');
-      score -= 5;
+      score -= settings.longMetaDescDeduction;
     }
   }
 
@@ -125,7 +121,7 @@ export function analyzeSEO(
       severity: 'high',
     });
     suggestions.push('Remove noindex from the robots meta tag if this page should appear in search results');
-    score -= NOINDEX_DEDUCTION;
+    score -= settings.noindexDeduction;
   }
 
   if (!document.querySelector('meta[name="viewport" i]')?.getAttribute('content')?.trim()) {
@@ -135,7 +131,7 @@ export function analyzeSEO(
       severity: 'medium',
     });
     suggestions.push('Add <meta name="viewport" content="width=device-width, initial-scale=1">');
-    score -= NO_VIEWPORT_DEDUCTION;
+    score -= settings.noViewportDeduction;
   }
 
   const vagueLinks = Array.from(document.querySelectorAll('a[href]')).filter(
@@ -158,7 +154,7 @@ export function analyzeSEO(
       htmlSnippet: getHtmlSnippet(firstVagueLink),
     });
     suggestions.push('Replace link text such as "click here" or "read more" with text that describes the destination');
-    score -= Math.min(VAGUE_LINK_CAP, vagueLinks.length * VAGUE_LINK_DEDUCTION);
+    score -= Math.min(settings.vagueLinkCap, vagueLinks.length * settings.vagueLinkDeduction);
   }
 
   // Check for canonical URL
