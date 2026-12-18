@@ -19,6 +19,7 @@ npm run dev            # Watch mode (Chrome)
 npm run dev:firefox    # Watch mode (Firefox)
 npm test               # Run Jest test suite
 npm run test:watch     # Jest in watch mode
+npm run test:e2e       # Build Chrome, then Playwright (needs `npx playwright install chromium firefox` once)
 npm run lint           # ESLint on src/ and tests/
 ```
 
@@ -187,7 +188,7 @@ All extension API calls use `browser.*` imported from `src/shared/browser.ts`, w
 | Workflow | File                                          | Triggers                       | Steps                                          |
 | -------- | --------------------------------------------- | ------------------------------ | ---------------------------------------------- |
 | CI       | `.github/workflows/ci.yml`                    | push (all branches), PR → main | lint, build, package consumer checks, extension output checks, verify committed `dist/lib/` |
-| Tests    | `.github/workflows/tests.yml`                 | push (all branches), PR → main | test with coverage                             |
+| Tests    | `.github/workflows/tests.yml`                 | push (all branches), PR → main | `test`: Jest with coverage. `e2e`: install Chromium and Firefox, `npm run test:e2e` |
 | Artifact sync | `.github/workflows/dependabot-artifacts.yml` | failed CI on a `dependabot/**` PR | rebuild `dist/lib/`, commit and push it to the PR branch |
 
 The `dist/lib/` check rebuilds and fails on any difference from the commit. It tests **two** conditions — `git diff` for modified files, and `git ls-files --others` for a newly emitted file that was never added, which `git diff` alone would not catch. A stale committed artifact fails silently otherwise, because consumers keep asserting against the old logic.
@@ -222,6 +223,17 @@ Actions are pinned to commit SHAs for supply-chain security. Dependabot is confi
 | `tests/helpers/popup.ts`                   | Shared popup fixtures: `buildCategory`, `buildResult`, `setupPopupDOM` (includes all settings DOM elements)         |
 
 The enforced coverage threshold is 80% for statements, branches, functions, and lines; run `npm test -- --coverage` for current measurements. `jest.config.ts` is the source of truth.
+
+### Browser tests (`tests/e2e/`, Playwright)
+
+Jest ignores this directory (`testPathIgnorePatterns`); `npm run test:e2e` runs it. `playwright.config.ts` defines three projects: `extension` (Chromium) and `library-chromium` / `library-firefox`.
+
+- `pages.ts` — fixture pages served at `https://fixture.test` through `context.route`; no network or server
+- `extension.ts` — the `test` fixture. Copies `dist/chrome/` to a temp directory, adds a generated `key` (which fixes the extension id), `host_permissions` and `tabs`, and launches Chromium with it. `openPopup(target)` opens `popup.html` as a tab and replaces `chrome.tabs.query` so the popup sees `target` as the active tab
+- `extension.spec.ts` — analyze, show on page, settings persistence, export, restricted page, restore
+- `library.spec.ts` — `dist/lib/wqa.js` in both browsers, including the missing `cls` in Firefox
+
+Playwright cannot click the toolbar button, so the popup runs as a tab and the real `activeTab` grant is not exercised; that and the Firefox extension stay on the manual list in `BROWSER_SMOKE_TEST.md`. **ts-loader type-checks everything in `tsconfig.json`, including `tests/e2e/`**, so a type error there fails the extension build.
 
 ### Setup
 
