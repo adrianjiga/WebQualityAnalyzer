@@ -26,6 +26,7 @@ export type {
   CategoryResult,
   Issue,
   IssueElement,
+  PageMetrics,
 } from './content/types';
 export type {
   AnalyzerSettings,

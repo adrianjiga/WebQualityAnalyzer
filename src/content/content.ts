@@ -9,6 +9,7 @@ export type {
   CategoryResult,
   Issue,
   IssueElement,
+  PageMetrics,
 } from './types';
 export { performQualityAnalysis } from './analyze';
 
