@@ -1,3 +1,5 @@
+import type { PageMetrics } from './metrics';
+export type { PageMetrics } from './metrics';
 export interface AnalysisResult {
     score: number;
     pageInfo: {
@@ -15,6 +17,7 @@ export interface CategoryResult {
     score: number;
     issues: Issue[];
     suggestions: string[];
+    metrics?: PageMetrics;
 }
 export interface IssueElement {
     selector: string;

@@ -45,6 +45,19 @@ export interface PerformanceSettings {
     lazyLoadDeduction: number;
     inlineStylesDeduction: number;
     externalLinkDeduction: number;
+    lcpThresholdMs: number;
+    lcpDeduction: number;
+    layoutShiftThreshold: number;
+    layoutShiftDeduction: number;
+    ttfbThresholdMs: number;
+    ttfbDeduction: number;
+    pageWeightThresholdKb: number;
+    pageWeightDeduction: number;
+    requestCountThreshold: number;
+    requestCountDeduction: number;
+    oversizedImageRatio: number;
+    oversizedImageDeduction: number;
+    oversizedImageCap: number;
 }
 export interface AnalyzerSettings {
     accessibility: AccessibilitySettings;
@@ -98,5 +111,18 @@ export declare const SETTING_LIMITS: {
         readonly lazyLoadDeduction: readonly [0, 100];
         readonly inlineStylesDeduction: readonly [0, 100];
         readonly externalLinkDeduction: readonly [0, 25];
+        readonly lcpThresholdMs: readonly [100, 60000];
+        readonly lcpDeduction: readonly [0, 100];
+        readonly layoutShiftThreshold: readonly [0, 1000];
+        readonly layoutShiftDeduction: readonly [0, 100];
+        readonly ttfbThresholdMs: readonly [1, 60000];
+        readonly ttfbDeduction: readonly [0, 100];
+        readonly pageWeightThresholdKb: readonly [1, 100000];
+        readonly pageWeightDeduction: readonly [0, 100];
+        readonly requestCountThreshold: readonly [1, 10000];
+        readonly requestCountDeduction: readonly [0, 100];
+        readonly oversizedImageRatio: readonly [1, 20];
+        readonly oversizedImageDeduction: readonly [0, 25];
+        readonly oversizedImageCap: readonly [0, 100];
     };
 };
