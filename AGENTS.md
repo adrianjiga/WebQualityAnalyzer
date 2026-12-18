@@ -47,7 +47,7 @@ WebQualityAnalyzer ships **two products from one source tree**: a Chrome and Fir
 - `content.ts` — thin orchestrator: validates settings, exposes `analyzeWithSettings` on `globalThis[ANALYZER_GLOBAL]`, delegates to `analyze.ts`, re-exports types
 - `analyze.ts` — `performQualityAnalysis`: runs the enabled analyzers and folds the scores. **Deliberately separate from `content.ts`**, which assigns the injected analyzer to `globalThis` at module scope — importing that outside the extension fires the side effect. Keeping the analysis here is what lets `src/index.ts` expose it to any caller with a DOM
 - `types.ts` — `AnalysisResult`, `CategoryResult`, `Issue` interface definitions
-- `utils.ts` — `getCssSelector` and `getHtmlSnippet` DOM helpers used by analyzers
+- `utils.ts` — `getCssSelector`, `getHtmlSnippet`, `escapeCssIdentifier` and `isRendered` DOM helpers used by analyzers
 - `analyzers/accessibility.ts` — missing alt text, unlabelled inputs, heading hierarchy
 - `analyzers/seo.ts` — title length, meta description, H1, canonical, Open Graph
 - `analyzers/performance.ts` — oversized images, lazy-loading, external resources, inline styles
@@ -182,7 +182,7 @@ Actions are pinned to commit SHAs for supply-chain security. Dependabot is confi
 | `tests/unit/background.test.ts`            | `browser.runtime.onInstalled` registration and callback                                                             |
 | `tests/unit/settings.storage.test.ts`      | `loadSettings`, `saveSettings`, `resetSettings` — empty storage → defaults, partial merge, save, reset             |
 | `tests/unit/settings.ui.test.ts`           | `populateSettingsUI`, `collectSettings`, `attachSettingsListeners` — populate, collect, auto-save on change, toggle disabled state, stopPropagation on toggle click, reset button |
-| `tests/helpers/helpers.ts`                 | Shared DOM helpers for content tests: `appendImg`, `appendInput`, `appendHeading`, `appendMeta`, `appendLink`, `appendH1`, `addImageWithDimensions`, `appendImgs`, `appendSpansWithStyle`, `appendExternalScripts`, `appendExternalLinks`, `appendExternalAnchors` |
+| `tests/helpers/helpers.ts`                 | Shared DOM helpers for content tests: `appendImg`, `appendInput`, `appendHeading`, `appendMeta`, `appendLink`, `appendH1`, `addImageWithDimensions`, `appendImgs`, `appendSpansWithStyle`, `appendExternalScripts`, `appendExternalLinks`, `appendExternalAnchors`, `placeImagesAt` |
 | `tests/helpers/popup.ts`                   | Shared popup fixtures: `buildCategory`, `buildResult`, `setupPopupDOM` (includes all settings DOM elements)         |
 
 The enforced coverage threshold is 80% for statements, branches, functions, and lines; run `npm test -- --coverage` for current measurements. `jest.config.ts` is the source of truth.
@@ -199,11 +199,14 @@ Chrome extension APIs (`chrome.*`) are mocked globally in `tests/setup.ts` (load
 - **Injected analysis in popup tests**: `chrome.scripting.executeScript` is called twice per analysis — once with `files`, once with `func`. `popup.actions.test.ts` routes the `func` call through a queue (`mockAnalysisResponse` / `mockAnalysisRejection`) and resolves the `files` call with `[]`.
 - **Settings storage in tests**: `chrome.storage.local.get` must be mocked with `.mockResolvedValue({})` in `beforeEach` for any test that triggers `loadSettings()` (including `runAnalysis` tests). `jest.clearAllMocks()` wipes return values, so set the mock after clearing.
 - **Settings UI auto-save**: number inputs fire `saveSettings` on the `change` event; toggle checkboxes fire it on `change` too (plus update the `.disabled` class on the section body). The reset button is async — flush with `await new Promise(resolve => setTimeout(resolve, 0))` to wait for the full chain before asserting.
-- **"Perfect Score!" condition**: `displayCategoryContent` shows it only when `issues.length === 0 && suggestions.length === 0`. Performance generic suggestions are only emitted when `score < 100`, so all three category tabs can reach this state.
+- **"Perfect Score!" condition**: `displayCategoryContent` shows it only when `issues.length === 0 && suggestions.length === 0`. Every suggestion is tied to a detected condition — no analyzer emits advice unconditionally — so all three category tabs can reach this state.
 - **popup.css import**: `popup.ts` imports `./popup.css`; tests mock CSS modules via `moduleNameMapper` in `jest.config.ts` pointing to `tests/__mocks__/style.mock.ts`.
 - **DOM helpers**: all reusable DOM-construction functions live in `tests/helpers/helpers.ts`; popup fixtures (`buildCategory`, `buildResult`, `setupPopupDOM`) live in `tests/helpers/popup.ts`. Import from there rather than defining locally.
 - **DOM safety in tests**: use `document.createElement` and `appendChild` when constructing test DOM nodes; use `element.replaceChildren()` to clear fixtures.
 - **jsdom quirks**:
+  - There is no layout: every `getBoundingClientRect()` is zero, so all images count as inside the first viewport. Use `placeImagesAt(top)` to put them below the fold for the lazy-loading check.
+  - `Element.checkVisibility` is not implemented, so `isRendered` takes its `getComputedStyle` fallback; mock `checkVisibility` on the element to cover the browser path.
+  - The selector engine does not resolve hex escapes (`#\31 st`), so assert those selectors as strings rather than through `querySelector`.
   - Any head manipulation (`appendChild`, `replaceChildren`) resets `document.title` — always set `document.title` _after_ modifying head children.
   - `img.naturalWidth` / `img.naturalHeight` are always `0` — use `Object.defineProperty` with a getter to simulate large images.
   - `Blob.prototype.text()` is not implemented — spy on `JSON.stringify` to inspect data passed to the Blob constructor.

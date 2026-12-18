@@ -48,6 +48,52 @@ describe('analyzeAccessibility', () => {
       ).toBe(false);
     });
 
+    it('accepts an image named by aria-label', () => {
+      appendImg('x.jpg').setAttribute('aria-label', 'Image unavailable');
+      expect(analyzeAccessibility().issues).toHaveLength(0);
+    });
+
+    it('accepts an image named by aria-labelledby', () => {
+      const caption = document.createElement('span');
+      caption.id = 'caption';
+      caption.textContent = 'Team photo';
+      document.body.appendChild(caption);
+      appendImg('x.jpg').setAttribute('aria-labelledby', 'caption');
+      expect(analyzeAccessibility().issues).toHaveLength(0);
+    });
+
+    it.each(['presentation', 'none'])('skips an image with role="%s"', (role) => {
+      appendImg('x.jpg').setAttribute('role', role);
+      expect(analyzeAccessibility().issues).toHaveLength(0);
+    });
+
+    it('skips an image inside an aria-hidden subtree', () => {
+      const wrapper = document.createElement('div');
+      wrapper.setAttribute('aria-hidden', 'true');
+      wrapper.appendChild(appendImg('x.jpg'));
+      document.body.appendChild(wrapper);
+      expect(analyzeAccessibility().issues).toHaveLength(0);
+    });
+
+    it('skips images that are not rendered', () => {
+      appendImg('a.jpg').hidden = true;
+      appendImg('b.jpg').style.visibility = 'hidden';
+      const wrapper = document.createElement('div');
+      wrapper.style.display = 'none';
+      wrapper.appendChild(appendImg('c.jpg'));
+      document.body.appendChild(wrapper);
+      expect(analyzeAccessibility().issues).toHaveLength(0);
+    });
+
+    it('uses the browser visibility check when it is available', () => {
+      const img = appendImg('x.jpg');
+      img.checkVisibility = jest.fn().mockReturnValue(false);
+      expect(analyzeAccessibility().issues).toHaveLength(0);
+      expect(img.checkVisibility).toHaveBeenCalledWith({
+        visibilityProperty: true,
+      });
+    });
+
     it('deducts 3 points per image without alt text', () => {
       appendImg('a.jpg');
       appendImg('b.jpg');
@@ -227,6 +273,38 @@ describe('analyzeAccessibility', () => {
       ).toBe(true);
     });
 
+    it('is not masked by an unrelated label that has no for attribute', () => {
+      const label = document.createElement('label');
+      label.textContent = 'Search';
+      label.appendChild(appendInput('search'));
+      document.body.appendChild(label);
+      appendInput('text');
+      appendInput('email');
+      const issue = analyzeAccessibility().issues.find(
+        (i) => i.type === 'Form Accessibility'
+      );
+      expect(issue?.message).toContain('2 form inputs');
+    });
+
+    it.each(['submit', 'button', 'reset', 'image'])(
+      'does not ask for a label on input type="%s"',
+      (type) => {
+        appendInput(type);
+        expect(analyzeAccessibility().issues).toHaveLength(0);
+      }
+    );
+
+    it('accepts a title attribute as the accessible name', () => {
+      appendInput('search').title = 'Search';
+      expect(analyzeAccessibility().issues).toHaveLength(0);
+    });
+
+    it('skips inputs that are not rendered', () => {
+      appendInput('text').hidden = true;
+      appendInput('text').style.display = 'none';
+      expect(analyzeAccessibility().issues).toHaveLength(0);
+    });
+
     it('deducts 4 points per unlabelled input', () => {
       appendInput('text');
       appendInput('text');
@@ -384,35 +462,15 @@ describe('analyzeAccessibility', () => {
       );
     });
 
-    it('adds focus-indicator suggestion when interactive elements are present', () => {
-      const btn = document.createElement('button');
-      btn.textContent = 'Click me';
-      document.body.appendChild(btn);
-      expect(analyzeAccessibility().suggestions).toContain(
-        'Ensure all interactive elements have visible focus indicators'
-      );
-    });
-
-    it('adds focus-indicator suggestion for anchor elements', () => {
+    it('does not add an unverified focus-indicator suggestion', () => {
       const a = document.createElement('a');
       a.href = '#';
+      a.textContent = 'Home';
       document.body.appendChild(a);
-      expect(analyzeAccessibility().suggestions).toContain(
-        'Ensure all interactive elements have visible focus indicators'
-      );
-    });
-
-    it('does not add focus-indicator suggestion on a page with no interactive elements', () => {
-      const p = document.createElement('p');
-      p.textContent = 'No buttons here';
-      document.body.appendChild(p);
-      expect(analyzeAccessibility().suggestions).not.toContain(
-        'Ensure all interactive elements have visible focus indicators'
-      );
+      expect(analyzeAccessibility().suggestions).toEqual([]);
     });
   });
 
-  // ── Score floor ─────────────────────────────────────────────────────────────
   it('never returns a score below 0', () => {
     for (let i = 0; i < 20; i++) appendImg('x.jpg');
     for (let i = 0; i < 10; i++) appendInput('text');

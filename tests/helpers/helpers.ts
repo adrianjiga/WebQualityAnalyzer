@@ -104,12 +104,25 @@ export function appendExternalLinks(count: number): void {
   }
 }
 
-export function appendExternalAnchors(count: number, withRel = false): void {
+export function appendExternalAnchors(
+  count: number,
+  withRel = false,
+  target: string | null = '_blank'
+): void {
   for (let i = 0; i < count; i++) {
     const a = document.createElement('a');
     a.href = 'http://example.com';
     a.textContent = 'link';
+    if (target) a.setAttribute('target', target);
     if (withRel) a.setAttribute('rel', 'noopener noreferrer');
     document.body.appendChild(a);
   }
+}
+
+// jsdom has no layout, so every element reports a zero rect. Move images to a
+// given document offset to exercise viewport-dependent checks.
+export function placeImagesAt(top: number): jest.SpyInstance {
+  return jest
+    .spyOn(HTMLImageElement.prototype, 'getBoundingClientRect')
+    .mockReturnValue({ top, bottom: top, left: 0, right: 0, x: 0, y: top, width: 0, height: 0, toJSON: () => ({}) });
 }

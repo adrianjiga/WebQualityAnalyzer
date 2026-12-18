@@ -77,13 +77,31 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony import */ var _shared_settings__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(4);
 
 
+const BUTTON_INPUT_TYPES = new Set(['submit', 'button', 'reset', 'image']);
+const DECORATIVE_ROLES = new Set(['presentation', 'none']);
+function hasAriaName(el) {
+    if (el.getAttribute('aria-label')?.trim())
+        return true;
+    return Boolean(el
+        .getAttribute('aria-labelledby')
+        ?.trim()
+        .split(/\s+/)
+        .some((id) => document.getElementById(id)?.textContent?.trim()));
+}
+function isExposed(el) {
+    return !el.closest('[aria-hidden="true"]') && (0,_utils__WEBPACK_IMPORTED_MODULE_0__.isRendered)(el);
+}
 function analyzeAccessibility(settings = _shared_settings__WEBPACK_IMPORTED_MODULE_1__.DEFAULT_SETTINGS.accessibility) {
     const issues = [];
     const suggestions = [];
     let score = 100;
     // Check for missing alt text on images
     const images = document.querySelectorAll('img');
-    const imagesWithoutAlt = Array.from(images).filter((img) => !img.hasAttribute('alt') || (img.alt.length > 0 && img.alt.trim() === ''));
+    const imagesWithoutAlt = Array.from(images).filter((img) => (!img.hasAttribute('alt') ||
+        (img.alt.length > 0 && img.alt.trim() === '')) &&
+        !DECORATIVE_ROLES.has(img.getAttribute('role')?.trim().toLowerCase() ?? '') &&
+        !hasAriaName(img) &&
+        isExposed(img));
     if (imagesWithoutAlt.length > 0) {
         const firstImg = imagesWithoutAlt[0];
         issues.push({
@@ -99,17 +117,16 @@ function analyzeAccessibility(settings = _shared_settings__WEBPACK_IMPORTED_MODU
     // Check for form labels
     const inputs = document.querySelectorAll('input:not([type="hidden"]), textarea, select');
     const inputsWithoutLabels = Array.from(inputs).filter((input) => {
-        const ariaLabel = input.getAttribute('aria-label')?.trim();
-        const labelledBy = input
-            .getAttribute('aria-labelledby')
-            ?.trim()
-            .split(/\s+/)
-            .some((id) => {
-            const label = document.getElementById(id);
-            return Boolean(label?.textContent?.trim());
-        });
-        const hasAssociatedLabel = Array.from(document.getElementsByTagName('label')).some((label) => label.htmlFor === input.id || label.contains(input));
-        return !hasAssociatedLabel && !ariaLabel && !labelledBy;
+        const control = input;
+        if (input.tagName === 'INPUT' &&
+            BUTTON_INPUT_TYPES.has(control.type.toLowerCase())) {
+            return false;
+        }
+        if (hasAriaName(input) || input.getAttribute('title')?.trim())
+            return false;
+        if (control.labels && control.labels.length > 0)
+            return false;
+        return isExposed(input);
     });
     if (inputsWithoutLabels.length > 0) {
         const firstInput = inputsWithoutLabels[0];
@@ -127,10 +144,6 @@ function analyzeAccessibility(settings = _shared_settings__WEBPACK_IMPORTED_MODU
     const elementsWithColor = document.querySelectorAll('[style*="color"]');
     if (elementsWithColor.length > 0) {
         suggestions.push('Inline color styles were found; manually check text/background contrast (this analyzer does not calculate contrast ratios)');
-    }
-    // Check for focus indicators
-    if (document.querySelector('button, a, input, select, textarea') !== null) {
-        suggestions.push('Ensure all interactive elements have visible focus indicators');
     }
     // Check for heading hierarchy
     const headings = document.querySelectorAll('h1, h2, h3, h4, h5, h6');
@@ -168,24 +181,24 @@ function analyzeAccessibility(settings = _shared_settings__WEBPACK_IMPORTED_MODU
 
 __webpack_require__.r(__webpack_exports__);
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   escapeCssIdentifier: () => (/* binding */ escapeCssIdentifier),
 /* harmony export */   getCssSelector: () => (/* binding */ getCssSelector),
-/* harmony export */   getHtmlSnippet: () => (/* binding */ getHtmlSnippet)
+/* harmony export */   getHtmlSnippet: () => (/* binding */ getHtmlSnippet),
+/* harmony export */   isRendered: () => (/* binding */ isRendered)
 /* harmony export */ });
 function getCssSelector(el) {
     const parts = [];
     let current = el;
     while (current && current !== document.documentElement) {
-        let segment = current.tagName.toLowerCase();
+        let segment = current.localName;
         if (current.id) {
-            segment += `#${current.id}`;
+            segment += `#${escapeCssIdentifier(current.id)}`;
             parts.unshift(segment);
             break;
         }
-        if (current.className) {
-            const firstClass = current.className.trim().split(/\s+/)[0];
-            if (firstClass)
-                segment += `.${firstClass}`;
-        }
+        const firstClass = current.getAttribute('class')?.trim().split(/\s+/)[0];
+        if (firstClass)
+            segment += `.${escapeCssIdentifier(firstClass)}`;
         const parent = current.parentElement;
         if (parent) {
             const siblings = Array.from(parent.children).filter((c) => c.tagName === current.tagName);
@@ -197,11 +210,43 @@ function getCssSelector(el) {
         parts.unshift(segment);
         current = current.parentElement;
     }
-    return parts.join(' > ') || el.tagName.toLowerCase();
+    return parts.join(' > ') || el.localName;
 }
 function getHtmlSnippet(el, maxLength = 120) {
     const raw = el.outerHTML;
     return raw.length > maxLength ? raw.slice(0, maxLength) + '\u2026' : raw;
+}
+function escapeCssIdentifier(value) {
+    return Array.from(value)
+        .map((char, index, chars) => {
+        const code = char.codePointAt(0) ?? 0;
+        if (code === 0)
+            return '\uFFFD';
+        const isDigit = code >= 0x30 && code <= 0x39;
+        if ((code >= 0x1 && code <= 0x1f) ||
+            code === 0x7f ||
+            (isDigit && (index === 0 || (index === 1 && chars[0] === '-')))) {
+            return `\\${code.toString(16)} `;
+        }
+        if (char === '-' && chars.length === 1)
+            return '\\-';
+        if (code >= 0x80 || /[\w-]/.test(char))
+            return char;
+        return `\\${char}`;
+    })
+        .join('');
+}
+function isRendered(el) {
+    if (typeof el.checkVisibility === 'function') {
+        return el.checkVisibility({ visibilityProperty: true });
+    }
+    for (let current = el; current; current = current.parentElement) {
+        if (current.hasAttribute('hidden'))
+            return false;
+        if (getComputedStyle(current).display === 'none')
+            return false;
+    }
+    return getComputedStyle(el).visibility !== 'hidden';
 }
 
 
@@ -436,12 +481,13 @@ function analyzePerformance(settings = _shared_settings__WEBPACK_IMPORTED_MODULE
     if (imagesWithUnknownDimensions.length > 0) {
         suggestions.push(`${imagesWithUnknownDimensions.length} images could not be checked for intrinsic dimensions; verify they load successfully and inspect their source sizes`);
     }
-    // Check for images without loading attribute
-    const imagesWithoutLoading = Array.from(images).filter(img => !img.getAttribute('loading'));
+    // Check for below-the-fold images without loading attribute
+    const imagesWithoutLoading = Array.from(images).filter((img) => !img.getAttribute('loading') &&
+        img.getBoundingClientRect().top + window.scrollY >= window.innerHeight);
     if (imagesWithoutLoading.length > settings.lazyLoadThreshold) {
         issues.push({
             type: 'Lazy Loading',
-            message: `${imagesWithoutLoading.length} images without lazy loading`,
+            message: `${imagesWithoutLoading.length} images below the fold without lazy loading`,
             severity: 'low'
         });
         suggestions.push('Add loading="lazy" to images below the fold');
@@ -487,7 +533,7 @@ function analyzePerformance(settings = _shared_settings__WEBPACK_IMPORTED_MODULE
         suggestions.push('Move inline styles to CSS files for better caching');
         score -= 5;
     }
-    // Check for external links without proper attributes
+    // Check for new-tab external links without rel=noopener
     const externalLinks = Array.from(document.querySelectorAll('a[href]')).filter((link) => {
         const href = link.getAttribute('href');
         if (!href)
@@ -501,20 +547,16 @@ function analyzePerformance(settings = _shared_settings__WEBPACK_IMPORTED_MODULE
             return false;
         }
     });
-    const externalLinksWithoutRel = externalLinks.filter((link) => !link.getAttribute('rel'));
+    const externalLinksWithoutRel = externalLinks.filter((link) => link.getAttribute('target')?.trim().toLowerCase() === '_blank' &&
+        !/\b(noopener|noreferrer)\b/i.test(link.getAttribute('rel') ?? ''));
     if (externalLinksWithoutRel.length > 0) {
         issues.push({
             type: 'External Links',
-            message: `${externalLinksWithoutRel.length} external links without rel attributes`,
+            message: `${externalLinksWithoutRel.length} external links open a new tab without rel="noopener"`,
             severity: 'low'
         });
-        suggestions.push('Add rel="noopener noreferrer" to external links for security and performance');
+        suggestions.push('Add rel="noopener noreferrer" to external links that open in a new tab');
         score -= Math.min(settings.externalLinksDeductionCap, externalLinksWithoutRel.length);
-    }
-    if (score < 100) {
-        suggestions.push('Consider using a Content Delivery Network (CDN) for static assets');
-        suggestions.push('Enable gzip compression on your server');
-        suggestions.push('Minify CSS and JavaScript files');
     }
     return { score: Math.max(0, score), issues, suggestions };
 }

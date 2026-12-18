@@ -7,11 +7,17 @@ import {
   appendExternalScripts,
   appendExternalLinks,
   appendExternalAnchors,
+  placeImagesAt,
 } from '../helpers/helpers';
 
 beforeEach(() => {
   document.head.replaceChildren();
   document.body.replaceChildren();
+  placeImagesAt(window.innerHeight + 1000);
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
 });
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -22,15 +28,6 @@ describe('analyzePerformance', () => {
     const result = analyzePerformance();
     expect(result.score).toBe(100);
     expect(result.issues).toHaveLength(0);
-  });
-
-  it('returns no suggestions for a perfectly clean page (score 100)', () => {
-    const result = analyzePerformance();
-    expect(result.suggestions).not.toContain(
-      'Consider using a Content Delivery Network (CDN) for static assets'
-    );
-    expect(result.suggestions).not.toContain('Enable gzip compression on your server');
-    expect(result.suggestions).not.toContain('Minify CSS and JavaScript files');
   });
 
   it('uses configured external-resource deduction rate and cap', () => {
@@ -45,15 +42,14 @@ describe('analyzePerformance', () => {
     expect(result.score).toBe(92);
   });
 
-  it('includes three generic performance suggestions when the page has issues', () => {
-    // 4 images without a loading attribute trigger the Lazy Loading issue (score < 100)
+  it('emits only suggestions tied to a detected issue', () => {
     appendImgs(4);
     const result = analyzePerformance();
-    expect(result.suggestions).toContain(
-      'Consider using a Content Delivery Network (CDN) for static assets'
-    );
-    expect(result.suggestions).toContain('Enable gzip compression on your server');
-    expect(result.suggestions).toContain('Minify CSS and JavaScript files');
+    expect(result.score).toBeLessThan(100);
+    expect(result.suggestions).toEqual([
+      '4 images could not be checked for intrinsic dimensions; verify they load successfully and inspect their source sizes',
+      'Add loading="lazy" to images below the fold',
+    ]);
   });
 
   // ── Large images ────────────────────────────────────────────────────────────
@@ -175,6 +171,27 @@ describe('analyzePerformance', () => {
       ).toBe(false);
     });
 
+    it('does not flag images in the first viewport', () => {
+      jest.restoreAllMocks();
+      placeImagesAt(100);
+      appendImgs(10);
+      const result = analyzePerformance();
+      expect(result.issues.some((i) => i.type === 'Lazy Loading')).toBe(false);
+      expect(result.score).toBe(100);
+    });
+
+    it('measures the fold from the top of the document when scrolled', () => {
+      jest.restoreAllMocks();
+      placeImagesAt(-500);
+      Object.defineProperty(window, 'scrollY', { value: 5000, configurable: true });
+      appendImgs(4);
+      const flagged = analyzePerformance().issues.some(
+        (i) => i.type === 'Lazy Loading'
+      );
+      Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+      expect(flagged).toBe(true);
+    });
+
     it('adds a suggestion to use lazy loading', () => {
       appendImgs(4);
       expect(analyzePerformance().suggestions).toContain(
@@ -290,6 +307,7 @@ describe('analyzePerformance', () => {
     it('treats a lookalike hostname as external', () => {
       const link = document.createElement('a');
       link.href = 'https://example.com.attacker.test/page';
+      link.target = '_blank';
       document.body.appendChild(link);
 
       expect(
@@ -300,6 +318,7 @@ describe('analyzePerformance', () => {
     it('detects protocol-relative external URLs', () => {
       const link = document.createElement('a');
       link.setAttribute('href', '//external.example/path');
+      link.target = '_blank';
       document.body.appendChild(link);
 
       expect(
@@ -322,6 +341,21 @@ describe('analyzePerformance', () => {
       expect(
         analyzePerformance().issues.some((i) => i.type === 'External Links')
       ).toBe(false);
+    });
+
+    it('does not flag external links that stay in the same tab', () => {
+      appendExternalAnchors(5, false, null);
+      const result = analyzePerformance();
+      expect(result.issues.some((i) => i.type === 'External Links')).toBe(false);
+      expect(result.score).toBe(100);
+    });
+
+    it('flags a new-tab link whose rel lacks noopener and noreferrer', () => {
+      appendExternalAnchors(1);
+      document.querySelector('a')?.setAttribute('rel', 'nofollow');
+      expect(
+        analyzePerformance().issues.some((i) => i.type === 'External Links')
+      ).toBe(true);
     });
 
     it('flags external links without a rel attribute', () => {
@@ -356,7 +390,7 @@ describe('analyzePerformance', () => {
     it('adds a suggestion for security rel attributes', () => {
       appendExternalAnchors(1);
       expect(analyzePerformance().suggestions).toContain(
-        'Add rel="noopener noreferrer" to external links for security and performance'
+        'Add rel="noopener noreferrer" to external links that open in a new tab'
       );
     });
 

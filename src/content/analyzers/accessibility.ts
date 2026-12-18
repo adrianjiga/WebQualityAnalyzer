@@ -1,9 +1,27 @@
 import type { CategoryResult, Issue } from '../types';
-import { getCssSelector, getHtmlSnippet } from '../utils';
+import { getCssSelector, getHtmlSnippet, isRendered } from '../utils';
 import {
   AccessibilitySettings,
   DEFAULT_SETTINGS,
 } from '../../shared/settings';
+
+const BUTTON_INPUT_TYPES = new Set(['submit', 'button', 'reset', 'image']);
+const DECORATIVE_ROLES = new Set(['presentation', 'none']);
+
+function hasAriaName(el: Element): boolean {
+  if (el.getAttribute('aria-label')?.trim()) return true;
+  return Boolean(
+    el
+      .getAttribute('aria-labelledby')
+      ?.trim()
+      .split(/\s+/)
+      .some((id) => document.getElementById(id)?.textContent?.trim())
+  );
+}
+
+function isExposed(el: Element): boolean {
+  return !el.closest('[aria-hidden="true"]') && isRendered(el);
+}
 
 export function analyzeAccessibility(
   settings: AccessibilitySettings = DEFAULT_SETTINGS.accessibility
@@ -16,7 +34,11 @@ export function analyzeAccessibility(
   const images = document.querySelectorAll('img');
   const imagesWithoutAlt = Array.from(images).filter(
     (img) =>
-      !img.hasAttribute('alt') || (img.alt.length > 0 && img.alt.trim() === '')
+      (!img.hasAttribute('alt') ||
+        (img.alt.length > 0 && img.alt.trim() === '')) &&
+      !DECORATIVE_ROLES.has(img.getAttribute('role')?.trim().toLowerCase() ?? '') &&
+      !hasAriaName(img) &&
+      isExposed(img)
   );
   if (imagesWithoutAlt.length > 0) {
     const firstImg = imagesWithoutAlt[0];
@@ -36,19 +58,16 @@ export function analyzeAccessibility(
     'input:not([type="hidden"]), textarea, select'
   );
   const inputsWithoutLabels = Array.from(inputs).filter((input) => {
-    const ariaLabel = input.getAttribute('aria-label')?.trim();
-    const labelledBy = input
-      .getAttribute('aria-labelledby')
-      ?.trim()
-      .split(/\s+/)
-      .some((id) => {
-        const label = document.getElementById(id);
-        return Boolean(label?.textContent?.trim());
-      });
-    const hasAssociatedLabel = Array.from(
-      document.getElementsByTagName('label')
-    ).some((label) => label.htmlFor === input.id || label.contains(input));
-    return !hasAssociatedLabel && !ariaLabel && !labelledBy;
+    const control = input as HTMLInputElement;
+    if (
+      input.tagName === 'INPUT' &&
+      BUTTON_INPUT_TYPES.has(control.type.toLowerCase())
+    ) {
+      return false;
+    }
+    if (hasAriaName(input) || input.getAttribute('title')?.trim()) return false;
+    if (control.labels && control.labels.length > 0) return false;
+    return isExposed(input);
   });
   if (inputsWithoutLabels.length > 0) {
     const firstInput = inputsWithoutLabels[0] as Element;
@@ -69,11 +88,6 @@ export function analyzeAccessibility(
     suggestions.push(
       'Inline color styles were found; manually check text/background contrast (this analyzer does not calculate contrast ratios)'
     );
-  }
-
-  // Check for focus indicators
-  if (document.querySelector('button, a, input, select, textarea') !== null) {
-    suggestions.push('Ensure all interactive elements have visible focus indicators');
   }
 
   // Check for heading hierarchy
