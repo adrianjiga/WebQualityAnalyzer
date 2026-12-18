@@ -1,7 +1,7 @@
 {
   "type": "module",
   "name": "webqualityanalyzer",
-  "version": "1.0.0",
+  "version": "0.4.0",
   "description": "Web quality analysis browser extension for developers and QA professionals",
   "scripts": {
     "build": "webpack --env browser=chrome && webpack --env browser=firefox && npm run build:lib",
