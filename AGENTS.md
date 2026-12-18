@@ -30,11 +30,10 @@ npx jest tests/unit/content.core.test.ts
 
 ## Architecture
 
-WebQualityAnalyzer ships **two products from one source tree**: a Chrome and Firefox Manifest V3 browser extension (three isolated execution contexts) and an injectable library. Each is a separate Webpack bundle:
+WebQualityAnalyzer ships **two products from one source tree**: a Chrome and Firefox Manifest V3 browser extension (two execution contexts: the popup and the injected content script) and an injectable library. Each is a separate Webpack bundle:
 
 | Script                         | Bundle                 | Role                                                         |
 | ------------------------------ | ---------------------- | ------------------------------------------------------------ |
-| `src/background/background.ts` | `background.bundle.js` | Extension lifecycle events                                   |
 | `src/content/content.ts`       | `content.bundle.js`    | Content script — exposes the injected analyzer, delegates to `analyze.ts` |
 | `src/index.ts`                 | `dist/lib/wqa.js`, `dist/lib/wqa.mjs` | Library IIFE global and named-export ESM entries |
 | `src/popup/popup.ts`           | `popup.bundle.js`      | Popup UI — injects and runs the content script, renders results |
@@ -87,7 +86,7 @@ Popup → `browser.scripting.executeScript({ files: ['content.bundle.js'] })` �
 
 The popup reads settings from `browser.storage.local` (in parallel with the first injection) and passes them as the function argument. The content script validates settings at runtime, uses defaults for missing or malformed settings, and discards settings after each analysis.
 
-There is no manifest `content_scripts` entry: `activeTab` + `scripting` inject on demand, so the extension never runs on a page the user has not clicked Analyze on. There is deliberately **no message listener**: a persistent listener outlives an extension reload in Chrome, and any "already registered" guard flag on `globalThis` can be faked by a page element whose `id` matches (named element access works in the isolated world too). Every click re-injects the bundle, which overwrites the global with a real own property that a named element cannot shadow. The injected `func` is serialized without its module, so it must not reference imports — the global's name is passed in `args`. `tests/extension-build-smoke.mjs` fails if either manifest regains `content_scripts` or `host_permissions`, lacks an icon size, or if the Firefox manifest drops its `data_collection_permissions` declaration.
+There is no background script: nothing runs until the popup is opened, so neither manifest has a `background` key. There is no manifest `content_scripts` entry: `activeTab` + `scripting` inject on demand, so the extension never runs on a page the user has not clicked Analyze on. There is deliberately **no message listener**: a persistent listener outlives an extension reload in Chrome, and any "already registered" guard flag on `globalThis` can be faked by a page element whose `id` matches (named element access works in the isolated world too). Every click re-injects the bundle, which overwrites the global with a real own property that a named element cannot shadow. The injected `func` is serialized without its module, so it must not reference imports — the global's name is passed in `args`. `tests/extension-build-smoke.mjs` fails if either manifest regains `content_scripts` or `host_permissions`, declares a background script, lacks an icon size, or if the Firefox manifest drops its `data_collection_permissions` declaration.
 
 ### Key Interfaces (defined in `src/content/types.ts`, re-exported from `src/content/content.ts`)
 
@@ -213,7 +212,6 @@ Actions are pinned to commit SHAs for supply-chain security. Dependabot is confi
 | `tests/unit/popup.actions.test.ts`         | `runAnalysis`, `exportResults`, `switchTab`                                                                         |
 | `tests/unit/popup.display.test.ts`         | `displayResults`, `displayCategoryContent`, `showLoadingState`, `showError`, expandable issue panels                |
 | `tests/unit/popup.ui.test.ts`              | `updatePageInfo`, `getScoreColor`, score color thresholds                                                           |
-| `tests/unit/background.test.ts`            | `browser.runtime.onInstalled` registration and callback                                                             |
 | `tests/unit/settings.storage.test.ts`      | `loadSettings`, `saveSettings`, `resetSettings` — empty storage → defaults, partial merge, save, reset             |
 | `tests/unit/content.nested.test.ts`        | `createScope`/`queryAll`, nested selectors, and every analyzer against shadow roots, slotted content and same-origin iframes |
 | `tests/unit/content.metrics.test.ts`       | `readPageMetrics`, `cumulativeLayoutShift` session windows, each measured check and its thresholds, images larger than displayed, and the popup measurements card |
@@ -233,7 +231,6 @@ Chrome extension APIs (`chrome.*`) are mocked globally in `tests/setup.ts` (load
 
 ### Key patterns
 
-- **Module load-time side effects** (background.ts): capture the registered listener in `beforeAll` before any `jest.clearAllMocks()` in `beforeEach` wipes it. For background.ts use `jest.isolateModules` + `require()` to get a fresh execution per test — suppress the lint rule with `// eslint-disable-next-line @typescript-eslint/no-require-imports` on that line.
 - **Injected analysis in popup tests**: `chrome.scripting.executeScript` is called twice per analysis — once with `files`, once with `func`. `popup.actions.test.ts` routes the `func` call through a queue (`mockAnalysisResponse` / `mockAnalysisRejection`) and resolves the `files` call with `[]`.
 - **Settings storage in tests**: `chrome.storage.local.get` must be mocked with `.mockResolvedValue({})` in `beforeEach` for any test that triggers `loadSettings()` (including `runAnalysis` tests). `jest.clearAllMocks()` wipes return values, so set the mock after clearing.
 - **Settings UI auto-save**: number inputs fire `saveSettings` on the `change` event; toggle checkboxes fire it on `change` too (plus update the `.disabled` class on the section body). The reset button is async — flush with `await new Promise(resolve => setTimeout(resolve, 0))` to wait for the full chain before asserting.
