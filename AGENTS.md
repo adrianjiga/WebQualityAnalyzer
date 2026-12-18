@@ -14,6 +14,7 @@ npm run build:chrome   # Chrome only      → dist/chrome/
 npm run build:firefox  # Firefox only     → dist/firefox/
 npm run build:lib      # Library only     → dist/lib/ (webpack bundle + tsc .d.ts)
 npm run build:types    # Declarations only (tsconfig.lib.json)
+npm run package        # Build both extensions and zip them → dist/packages/
 npm run dev            # Watch mode (Chrome)
 npm run dev:firefox    # Watch mode (Firefox)
 npm test               # Run Jest test suite
@@ -64,7 +65,7 @@ For an element inside a shadow root or frame, `getCssSelector` returns `<host se
 
 - `popup.ts` — UI logic: tab switching, result rendering, expandable issue panels, settings UI wiring (`initSettings`, `populateSettingsUI`, `collectSettings`, `attachSettingsListeners`)
 - `popup.css` — all popup styles (no inline CSS)
-- `utils.ts` — `escapeHtml`, `getScoreColor`, `exportResults`
+- `utils.ts` — `el(tag, attrs, ...children)`, `getScoreColor`, `exportResults`. **The popup never assigns `innerHTML`**: results are built with `el` and placed with `replaceChildren`, so page-derived text (selectors, snippets, messages) is only ever a text node or attribute value. Mozilla's add-on linter flags `innerHTML` assignments
 - `lastResult.ts` — `saveLastResult` / `loadLastResult` keep the last analysis per tab in `browser.storage.session` (the 20 most recent), keyed by tab id and matched on URL. Does nothing where `storage.session` is missing (Firefox before 115)
 - `settings.ts` — `loadSettings`, `saveSettings`, `resetSettings` using `browser.storage.local`; deep-merges stored values with `DEFAULT_SETTINGS` on load to handle schema evolution
 
@@ -86,7 +87,7 @@ Popup → `browser.scripting.executeScript({ files: ['content.bundle.js'] })` �
 
 The popup reads settings from `browser.storage.local` (in parallel with the first injection) and passes them as the function argument. The content script validates settings at runtime, uses defaults for missing or malformed settings, and discards settings after each analysis.
 
-There is no manifest `content_scripts` entry: `activeTab` + `scripting` inject on demand, so the extension never runs on a page the user has not clicked Analyze on. There is deliberately **no message listener**: a persistent listener outlives an extension reload in Chrome, and any "already registered" guard flag on `globalThis` can be faked by a page element whose `id` matches (named element access works in the isolated world too). Every click re-injects the bundle, which overwrites the global with a real own property that a named element cannot shadow. The injected `func` is serialized without its module, so it must not reference imports — the global's name is passed in `args`. `tests/extension-build-smoke.mjs` fails if either manifest regains `content_scripts` or `host_permissions`.
+There is no manifest `content_scripts` entry: `activeTab` + `scripting` inject on demand, so the extension never runs on a page the user has not clicked Analyze on. There is deliberately **no message listener**: a persistent listener outlives an extension reload in Chrome, and any "already registered" guard flag on `globalThis` can be faked by a page element whose `id` matches (named element access works in the isolated world too). Every click re-injects the bundle, which overwrites the global with a real own property that a named element cannot shadow. The injected `func` is serialized without its module, so it must not reference imports — the global's name is passed in `args`. `tests/extension-build-smoke.mjs` fails if either manifest regains `content_scripts` or `host_permissions`, lacks an icon size, or if the Firefox manifest drops its `data_collection_permissions` declaration.
 
 ### Key Interfaces (defined in `src/content/types.ts`, re-exported from `src/content/content.ts`)
 
@@ -156,10 +157,11 @@ The package root resolves to the named-export ESM bundle `dist/lib/wqa.mjs`; `di
 
 ### Build Output
 
-Webpack accepts `--env browser=chrome|firefox` and outputs to `dist/<browser>/`. The correct manifest (`src/manifest.chrome.json` or `src/manifest.firefox.json`) and `src/popup.html` are copied alongside the bundles. `--env lib` builds the IIFE; `--env esmLib` builds the ESM package entry. `npm run build:lib` runs both builds and generates declarations.
+Webpack accepts `--env browser=chrome|firefox` and outputs to `dist/<browser>/`. The correct manifest (`src/manifest.chrome.json` or `src/manifest.firefox.json`) and `src/popup.html` are copied alongside the bundles, with the PNG icons from `src/icons/` (rendered from `icon.svg`; both manifests reference 16, 48 and 128 px). `--env lib` builds the IIFE; `--env esmLib` builds the ESM package entry. `npm run build:lib` runs both builds and generates declarations.
 
 - `dist/chrome/` — load via `chrome://extensions` → Load unpacked
 - `dist/firefox/` — load via `about:debugging` → Load Temporary Add-on → select `manifest.json`
+- `dist/packages/` — store uploads from `npm run package` (`scripts/package.mjs`, needs the `zip` command; source maps left out)
 - `dist/lib/` — **committed to git.** `wqa.js` IIFE, `wqa.mjs` ESM, and `.d.ts` files
 
 `dist/lib/` is the only build output in version control. Consumers install it as a git dependency (`npm i -D github:adrianjiga/WebQualityAnalyzer`), which has no publish step and no build-on-install, so the artifact has to be present in the tree. `.gitignore` uses `dist/*` + `!dist/lib/` — note that a bare `!dist/lib/wqa.js` under a `dist` rule does nothing, because **git will not descend into an ignored directory** to find a negated file.

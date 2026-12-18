@@ -14,7 +14,8 @@
     "test:watch": "jest --watch",
     "lint": "eslint src tests",
     "build:lib": "webpack --env lib && webpack --env esmLib && npm run build:types",
-    "build:types": "tsc -p tsconfig.lib.json"
+    "build:types": "tsc -p tsconfig.lib.json",
+    "package": "npm run build:chrome && npm run build:firefox && node scripts/package.mjs"
   },
   "devEngines": {
     "runtime": {

@@ -108,6 +108,7 @@ export default (env) => {
         patterns: [
           { from: manifestSrc, to: 'manifest.json' },
           { from: 'src/popup.html', to: 'popup.html' },
+          { from: 'src/icons/*.png', to: 'icons/[name][ext]' },
         ],
       }),
     ],
