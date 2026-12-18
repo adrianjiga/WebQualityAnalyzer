@@ -12,6 +12,7 @@
     "dev:firefox": "webpack --watch --env browser=firefox",
     "test": "jest",
     "test:watch": "jest --watch",
+    "test:e2e": "npm run build:chrome && playwright test",
     "lint": "eslint src tests",
     "build:lib": "webpack --env lib && webpack --env esmLib && npm run build:types",
     "build:types": "tsc -p tsconfig.lib.json",
@@ -27,6 +28,7 @@
   "devDependencies": {
     "@babel/core": "^8.1.7",
     "@babel/preset-env": "^8.1.5",
+    "@playwright/test": "^1.66.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
     "@types/chrome": "^0.3.10",

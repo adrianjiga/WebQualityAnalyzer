@@ -3,6 +3,7 @@ import type { Config } from "jest";
 const config: Config = {
   preset: "ts-jest",
   testEnvironment: "jsdom",
+  testPathIgnorePatterns: ["/node_modules/", "<rootDir>/tests/e2e/"],
   setupFilesAfterEnv: ["<rootDir>/tests/setup.ts"],
   moduleNameMapper: {
     'webextension-polyfill': '<rootDir>/tests/__mocks__/webextension-polyfill.ts',
