@@ -64,7 +64,7 @@ For an element inside a shadow root or frame, `getCssSelector` returns `<host se
 `src/popup/` is split into:
 
 - `popup.ts` — UI logic: tab switching, result rendering, expandable issue panels, settings UI wiring (`initSettings`, `populateSettingsUI`, `collectSettings`, `attachSettingsListeners`)
-- `popup.css` — all popup styles (no inline CSS)
+- `popup.css` — all popup styles (no inline CSS). **Every colour is a custom property on `:root`**; rules never use a hex value. Solid colour is reserved for the primary button. A score is passed to CSS as `--score` on `.score-card` and `.metric-count` (from `getScoreColor`: green from 90, amber from 60, red below), which colour the number, the card's top edge and the tinted pill
 - `utils.ts` — `el(tag, attrs, ...children)`, `getScoreColor`, `exportResults`. **The popup never assigns `innerHTML`**: results are built with `el` and placed with `replaceChildren`, so page-derived text (selectors, snippets, messages) is only ever a text node or attribute value. Mozilla's add-on linter flags `innerHTML` assignments
 - `lastResult.ts` — `saveLastResult` / `loadLastResult` keep the last analysis per tab in `browser.storage.session` (the 20 most recent), keyed by tab id and matched on URL. Does nothing where `storage.session` is missing (Firefox before 115)
 - `settings.ts` — `loadSettings`, `saveSettings`, `resetSettings` using `browser.storage.local`; deep-merges stored values with `DEFAULT_SETTINGS` on load to handle schema evolution
