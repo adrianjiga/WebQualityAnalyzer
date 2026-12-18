@@ -85,6 +85,40 @@ function hasAriaName(el) {
         .split(/\s+/)
         .some((id) => document.getElementById(id)?.textContent?.trim()));
 }
+const MISSING_LANGUAGE_DEDUCTION = 10;
+const EMPTY_CONTROL_DEDUCTION = 3;
+const EMPTY_CONTROL_CAP = 15;
+function hasExposedText(node) {
+    if (node.nodeType === Node.TEXT_NODE)
+        return Boolean(node.textContent?.trim());
+    if (node.nodeType !== Node.ELEMENT_NODE)
+        return false;
+    const el = node;
+    if (el.getAttribute('aria-hidden') === 'true')
+        return false;
+    const style = getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden')
+        return false;
+    return Array.from(el.childNodes).some(hasExposedText);
+}
+function hasAccessibleName(el) {
+    if (hasAriaName(el) || el.getAttribute('title')?.trim())
+        return true;
+    if (el.textContent?.trim() && hasExposedText(el))
+        return true;
+    return Array.from(el.querySelectorAll('img[alt], [aria-label], [title]')).some((child) => !child.closest('[aria-hidden="true"]') &&
+        (child.getAttribute('alt') ??
+            child.getAttribute('aria-label') ??
+            child.getAttribute('title'))?.trim());
+}
+function isEmptyButton(el) {
+    if (el.tagName !== 'INPUT')
+        return !hasAccessibleName(el);
+    const input = el;
+    if (input.type.toLowerCase() !== 'button')
+        return false;
+    return (!input.value.trim() && !hasAriaName(input) && !input.title.trim());
+}
 function isExposed(el) {
     return !el.closest('[aria-hidden="true"]') && (0,_utils__WEBPACK_IMPORTED_MODULE_0__.isRendered)(el);
 }
@@ -92,12 +126,22 @@ function analyzeAccessibility(settings = _shared_settings__WEBPACK_IMPORTED_MODU
     const issues = [];
     const suggestions = [];
     let score = 100;
+    if (!document.documentElement.getAttribute('lang')?.trim()) {
+        issues.push({
+            type: 'Document Language',
+            message: 'Page does not declare a language',
+            severity: 'high',
+        });
+        suggestions.push('Set the lang attribute on the <html> element');
+        score -= MISSING_LANGUAGE_DEDUCTION;
+    }
     // Check for missing alt text on images
-    const images = document.querySelectorAll('img');
+    const images = document.querySelectorAll('img, input[type="image" i]');
     const imagesWithoutAlt = Array.from(images).filter((img) => (!img.hasAttribute('alt') ||
         (img.alt.length > 0 && img.alt.trim() === '')) &&
         !DECORATIVE_ROLES.has(img.getAttribute('role')?.trim().toLowerCase() ?? '') &&
         !hasAriaName(img) &&
+        !(img.tagName === 'INPUT' && img.title.trim()) &&
         isExposed(img));
     if (imagesWithoutAlt.length > 0) {
         const firstImg = imagesWithoutAlt[0];
@@ -136,6 +180,34 @@ function analyzeAccessibility(settings = _shared_settings__WEBPACK_IMPORTED_MODU
         });
         suggestions.push('Add labels or aria-label attributes to all form inputs');
         score -= Math.min(settings.unlabelledInputCap, inputsWithoutLabels.length * settings.unlabelledInputDeduction);
+    }
+    const emptyControls = [
+        [
+            'Empty Links',
+            'links have no text or accessible name',
+            'Give every link text, or an aria-label when it only contains an icon',
+            Array.from(document.querySelectorAll('a[href]')).filter((link) => !hasAccessibleName(link) && isExposed(link)),
+        ],
+        [
+            'Empty Buttons',
+            'buttons have no text or accessible name',
+            'Give every button text, or an aria-label when it only contains an icon',
+            Array.from(document.querySelectorAll('button, [role="button"], input[type="button" i]')).filter((button) => isEmptyButton(button) && isExposed(button)),
+        ],
+    ];
+    for (const [type, description, suggestion, elements] of emptyControls) {
+        const first = elements[0];
+        if (!first)
+            continue;
+        issues.push({
+            type,
+            message: `${elements.length} ${description}`,
+            severity: 'high',
+            selector: (0,_utils__WEBPACK_IMPORTED_MODULE_0__.getCssSelector)(first),
+            htmlSnippet: (0,_utils__WEBPACK_IMPORTED_MODULE_0__.getHtmlSnippet)(first),
+        });
+        suggestions.push(suggestion);
+        score -= Math.min(EMPTY_CONTROL_CAP, elements.length * EMPTY_CONTROL_DEDUCTION);
     }
     // Check for color contrast (basic check)
     const elementsWithColor = document.querySelectorAll('[style*="color"]');
@@ -337,6 +409,26 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony import */ var _shared_settings__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(4);
 
 
+const NOINDEX_DEDUCTION = 25;
+const NO_VIEWPORT_DEDUCTION = 10;
+const VAGUE_LINK_DEDUCTION = 1;
+const VAGUE_LINK_CAP = 10;
+const VAGUE_LINK_TEXT = new Set([
+    'click here',
+    'click this',
+    'go',
+    'here',
+    'information',
+    'learn more',
+    'more',
+    'more info',
+    'more information',
+    'read more',
+    'right here',
+    'see more',
+    'start',
+    'this',
+]);
 function analyzeSEO(settings = _shared_settings__WEBPACK_IMPORTED_MODULE_1__.DEFAULT_SETTINGS.seo) {
     const issues = [];
     const suggestions = [];
@@ -425,6 +517,42 @@ function analyzeSEO(settings = _shared_settings__WEBPACK_IMPORTED_MODULE_1__.DEF
         });
         suggestions.push('Use only one H1 heading per page');
         score -= settings.multipleH1Deduction;
+    }
+    const blockedFromIndexing = Array.from(document.querySelectorAll('meta[name="robots" i], meta[name="googlebot" i]')).some((meta) => /\b(noindex|none)\b/i.test(meta.getAttribute('content') ?? ''));
+    if (blockedFromIndexing) {
+        issues.push({
+            type: 'Indexing',
+            message: 'Page is blocked from indexing by a robots meta tag',
+            severity: 'high',
+        });
+        suggestions.push('Remove noindex from the robots meta tag if this page should appear in search results');
+        score -= NOINDEX_DEDUCTION;
+    }
+    if (!document.querySelector('meta[name="viewport" i]')?.getAttribute('content')?.trim()) {
+        issues.push({
+            type: 'Viewport',
+            message: 'Missing viewport meta tag',
+            severity: 'medium',
+        });
+        suggestions.push('Add <meta name="viewport" content="width=device-width, initial-scale=1">');
+        score -= NO_VIEWPORT_DEDUCTION;
+    }
+    const vagueLinks = Array.from(document.querySelectorAll('a[href]')).filter((link) => VAGUE_LINK_TEXT.has((link.textContent ?? '')
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}\s]/gu, '')
+        .replace(/\s+/g, ' ')
+        .trim()));
+    const firstVagueLink = vagueLinks[0];
+    if (firstVagueLink) {
+        issues.push({
+            type: 'Link Text',
+            message: `${vagueLinks.length} links have non-descriptive text`,
+            severity: 'low',
+            selector: (0,_utils__WEBPACK_IMPORTED_MODULE_0__.getCssSelector)(firstVagueLink),
+            htmlSnippet: (0,_utils__WEBPACK_IMPORTED_MODULE_0__.getHtmlSnippet)(firstVagueLink),
+        });
+        suggestions.push('Replace link text such as "click here" or "read more" with text that describes the destination');
+        score -= Math.min(VAGUE_LINK_CAP, vagueLinks.length * VAGUE_LINK_DEDUCTION);
     }
     // Check for canonical URL
     const canonical = document.querySelector('link[rel="canonical"]');

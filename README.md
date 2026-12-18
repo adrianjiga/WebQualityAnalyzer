@@ -18,8 +18,8 @@ The analyzers are pure DOM logic with no extension coupling, which is what makes
 
 ## Features
 
-- **Accessibility** — detects missing alt text, unlabelled form inputs, and broken heading hierarchy
-- **SEO** — checks page title length, meta description, H1 presence, canonical URL, and Open Graph tags
+- **Accessibility** — detects a missing page language, missing alt text, unlabelled form inputs, empty links and buttons, and broken heading hierarchy
+- **SEO** — checks page title length, meta description, H1 presence, `noindex`, viewport, non-descriptive link text, canonical URL, and Open Graph tags
 - **Performance** — flags oversized images, missing lazy-loading, excessive external resources, and inline styles
 - **Overall score** — 0–100 average across enabled categories
 - **Expandable issue panels** — each issue expands to show the CSS selector and HTML snippet of the offending element

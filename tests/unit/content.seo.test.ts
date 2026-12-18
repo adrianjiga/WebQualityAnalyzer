@@ -1,10 +1,16 @@
 import { analyzeSEO } from '../../src/content/analyzers/seo';
 import { DEFAULT_SETTINGS } from '../../src/shared/settings';
-import { appendMeta, appendLink, appendH1 } from '../helpers/helpers';
+import {
+  appendMeta,
+  appendLink,
+  appendH1,
+  appendViewport,
+} from '../helpers/helpers';
 
 beforeEach(() => {
   document.head.replaceChildren();
   document.body.replaceChildren();
+  appendViewport();
   document.title = '';
 });
 
@@ -221,6 +227,88 @@ describe('analyzeSEO', () => {
     });
   });
 
+  // ── Indexing ────────────────────────────────────────────────────────────────
+  describe('indexing', () => {
+    it.each([
+      ['robots', 'noindex, nofollow'],
+      ['ROBOTS', 'NOINDEX'],
+      ['googlebot', 'noindex'],
+      ['robots', 'none'],
+    ])('flags meta %s with content "%s"', (name, content) => {
+      setupIdealSEOPage();
+      appendMeta({ name, content });
+      document.title = GOOD_TITLE;
+      const result = analyzeSEO();
+      const issue = result.issues.find((i) => i.type === 'Indexing');
+      expect(issue?.severity).toBe('high');
+      expect(result.score).toBe(75);
+    });
+
+    it('does not flag robots directives that allow indexing', () => {
+      setupIdealSEOPage();
+      appendMeta({ name: 'robots', content: 'index, follow, max-image-preview:large' });
+      document.title = GOOD_TITLE;
+      expect(analyzeSEO().issues).toHaveLength(0);
+    });
+  });
+
+  // ── Viewport ────────────────────────────────────────────────────────────────
+  describe('viewport', () => {
+    it('deducts 10 points when the viewport meta tag is missing', () => {
+      setupIdealSEOPage();
+      document.querySelector('meta[name="viewport"]')?.remove();
+      document.title = GOOD_TITLE;
+      const result = analyzeSEO();
+      const issue = result.issues.find((i) => i.type === 'Viewport');
+      expect(issue?.severity).toBe('medium');
+      expect(result.score).toBe(90);
+    });
+
+    it('treats a viewport tag with empty content as missing', () => {
+      setupIdealSEOPage();
+      document.querySelector('meta[name="viewport"]')?.setAttribute('content', ' ');
+      expect(analyzeSEO().issues.some((i) => i.type === 'Viewport')).toBe(true);
+    });
+  });
+
+  // ── Link text ───────────────────────────────────────────────────────────────
+  describe('link text', () => {
+    function appendAnchor(text: string, href: string | null = '/page'): HTMLAnchorElement {
+      const a = document.createElement('a');
+      if (href !== null) a.setAttribute('href', href);
+      a.textContent = text;
+      document.body.appendChild(a);
+      return a;
+    }
+
+    it('flags links whose text does not describe the destination', () => {
+      setupIdealSEOPage();
+      const first = appendAnchor('Click here!');
+      appendAnchor('  Read   more » ');
+      appendAnchor('Pricing and plans');
+      const result = analyzeSEO();
+      const issue = result.issues.find((i) => i.type === 'Link Text');
+      expect(issue?.message).toBe('2 links have non-descriptive text');
+      expect(issue?.severity).toBe('low');
+      expect(issue?.selector).toContain('a');
+      expect(issue?.htmlSnippet).toBe(first.outerHTML);
+      expect(result.score).toBe(98);
+    });
+
+    it('caps the deduction at 10 points', () => {
+      setupIdealSEOPage();
+      for (let i = 0; i < 15; i++) appendAnchor('more');
+      expect(analyzeSEO().score).toBe(90);
+    });
+
+    it('ignores anchors without an href and descriptive links', () => {
+      setupIdealSEOPage();
+      appendAnchor('here', null);
+      appendAnchor('Read more about pricing');
+      expect(analyzeSEO().issues).toHaveLength(0);
+    });
+  });
+
   // ── Canonical and Open Graph suggestions ────────────────────────────────────
   describe('canonical and Open Graph suggestions', () => {
     it('suggests adding a canonical URL when none exists', () => {
@@ -279,6 +367,8 @@ describe('analyzeSEO with custom settings', () => {
     // Always set title after head manipulation (jsdom quirk)
     document.title = 'Default Title For SEO Tests That Is Long Enough';
     appendMeta({ name: 'description', content: 'A'.repeat(130) });
+    appendViewport();
+    document.title = 'Default Title For SEO Tests That Is Long Enough';
     appendH1();
   });
 
@@ -321,6 +411,7 @@ describe('analyzeSEO with custom settings', () => {
     document.head.replaceChildren();
     document.body.replaceChildren();
     appendMeta({ name: 'description', content: 'A'.repeat(130) });
+    appendViewport();
     document.title = 'Default Title For SEO Tests That Is Long Enough';
     const result = analyzeSEO({
       ...DEFAULT_SETTINGS.seo,
@@ -332,6 +423,7 @@ describe('analyzeSEO with custom settings', () => {
   it('uses custom multipleH1Deduction', () => {
     document.head.replaceChildren();
     appendMeta({ name: 'description', content: 'A'.repeat(130) });
+    appendViewport();
     document.title = 'Default Title For SEO Tests That Is Long Enough';
     appendH1();
     appendH1();

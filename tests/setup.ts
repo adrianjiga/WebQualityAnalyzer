@@ -25,3 +25,7 @@ const chromeMock = {
 
 (globalThis as unknown as { chrome: typeof chrome }).chrome =
   chromeMock as unknown as typeof chrome;
+
+beforeEach(() => {
+  document.documentElement.lang = 'en';
+});

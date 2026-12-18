@@ -48,8 +48,8 @@ WebQualityAnalyzer ships **two products from one source tree**: a Chrome and Fir
 - `analyze.ts` — `performQualityAnalysis`: runs the enabled analyzers and folds the scores. **Deliberately separate from `content.ts`**, which assigns the injected analyzer to `globalThis` at module scope — importing that outside the extension fires the side effect. Keeping the analysis here is what lets `src/index.ts` expose it to any caller with a DOM
 - `types.ts` — `AnalysisResult`, `CategoryResult`, `Issue` interface definitions
 - `utils.ts` — `getCssSelector`, `getHtmlSnippet`, `escapeCssIdentifier` and `isRendered` DOM helpers used by analyzers
-- `analyzers/accessibility.ts` — missing alt text, unlabelled inputs, heading hierarchy
-- `analyzers/seo.ts` — title length, meta description, H1, canonical, Open Graph
+- `analyzers/accessibility.ts` — document language, missing alt text (images and image inputs), unlabelled inputs, empty links and buttons, heading hierarchy
+- `analyzers/seo.ts` — title length, meta description, H1, `noindex`, viewport, non-descriptive link text, canonical, Open Graph
 - `analyzers/performance.ts` — oversized images, lazy-loading, external resources, inline styles
 
 ### Popup module layout
@@ -182,7 +182,7 @@ Actions are pinned to commit SHAs for supply-chain security. Dependabot is confi
 | `tests/unit/background.test.ts`            | `browser.runtime.onInstalled` registration and callback                                                             |
 | `tests/unit/settings.storage.test.ts`      | `loadSettings`, `saveSettings`, `resetSettings` — empty storage → defaults, partial merge, save, reset             |
 | `tests/unit/settings.ui.test.ts`           | `populateSettingsUI`, `collectSettings`, `attachSettingsListeners` — populate, collect, auto-save on change, toggle disabled state, stopPropagation on toggle click, reset button |
-| `tests/helpers/helpers.ts`                 | Shared DOM helpers for content tests: `appendImg`, `appendInput`, `appendHeading`, `appendMeta`, `appendLink`, `appendH1`, `addImageWithDimensions`, `appendImgs`, `appendSpansWithStyle`, `appendExternalScripts`, `appendExternalLinks`, `appendExternalAnchors`, `placeImagesAt` |
+| `tests/helpers/helpers.ts`                 | Shared DOM helpers for content tests: `appendImg`, `appendInput`, `appendHeading`, `appendMeta`, `appendViewport`, `appendLink`, `appendH1`, `addImageWithDimensions`, `appendImgs`, `appendSpansWithStyle`, `appendExternalScripts`, `appendExternalLinks`, `appendExternalAnchors`, `placeImagesAt` |
 | `tests/helpers/popup.ts`                   | Shared popup fixtures: `buildCategory`, `buildResult`, `setupPopupDOM` (includes all settings DOM elements)         |
 
 The enforced coverage threshold is 80% for statements, branches, functions, and lines; run `npm test -- --coverage` for current measurements. `jest.config.ts` is the source of truth.
@@ -203,7 +203,9 @@ Chrome extension APIs (`chrome.*`) are mocked globally in `tests/setup.ts` (load
 - **popup.css import**: `popup.ts` imports `./popup.css`; tests mock CSS modules via `moduleNameMapper` in `jest.config.ts` pointing to `tests/__mocks__/style.mock.ts`.
 - **DOM helpers**: all reusable DOM-construction functions live in `tests/helpers/helpers.ts`; popup fixtures (`buildCategory`, `buildResult`, `setupPopupDOM`) live in `tests/helpers/popup.ts`. Import from there rather than defining locally.
 - **DOM safety in tests**: use `document.createElement` and `appendChild` when constructing test DOM nodes; use `element.replaceChildren()` to clear fixtures.
+- **Baseline test page**: `tests/setup.ts` sets `<html lang="en">` before every test, and SEO tests append a viewport meta tag in `beforeEach`, so a page with no other content still scores 100. Remove them explicitly to test the Document Language and Viewport checks.
 - **jsdom quirks**:
+  - An SVG `<title>` computes to `display: none` (the HTML `title` rule matches it), so a link named only by an SVG title looks empty in jsdom but not in a browser.
   - There is no layout: every `getBoundingClientRect()` is zero, so all images count as inside the first viewport. Use `placeImagesAt(top)` to put them below the fold for the lazy-loading check.
   - `Element.checkVisibility` is not implemented, so `isRendered` takes its `getComputedStyle` fallback; mock `checkVisibility` on the element to cover the browser path.
   - The selector engine does not resolve hex escapes (`#\31 st`), so assert those selectors as strings rather than through `querySelector`.

@@ -1,5 +1,10 @@
 import { analyzePage, collectIssues, DEFAULT_SETTINGS } from '../../src/index';
-import { appendImg, appendH1, appendMeta } from '../helpers/helpers';
+import {
+  appendImg,
+  appendH1,
+  appendMeta,
+  appendViewport,
+} from '../helpers/helpers';
 
 beforeEach(() => {
   document.head.replaceChildren();
@@ -125,6 +130,7 @@ describe('collectIssues', () => {
   it('returns an empty array for a clean page', () => {
     appendH1('A heading');
     appendMeta({ name: 'description', content: 'A'.repeat(130) });
+    appendViewport();
     // jsdom resets document.title whenever head children change — set it afterwards.
     document.title = 'A reasonable page title for testing';
 
