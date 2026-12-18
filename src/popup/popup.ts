@@ -320,98 +320,60 @@ export function initSettings(): void {
     });
 }
 
+const SETTINGS_ID_PREFIX = {
+  accessibility: 'a11y',
+  seo: 'seo',
+  performance: 'perf',
+} as const;
+type CategoryName = keyof AnalyzerSettings;
+const CATEGORY_NAMES = Object.keys(SETTINGS_ID_PREFIX) as CategoryName[];
+
+function settingId(category: CategoryName, key: string): string {
+  return `settings-${SETTINGS_ID_PREFIX[category]}-${key}`;
+}
+
 export function populateSettingsUI(settings: AnalyzerSettings): void {
-  const set = (id: string, value: string | boolean): void => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    if (typeof value === 'boolean') {
-      (el as HTMLInputElement).checked = value;
-    } else {
-      (el as HTMLInputElement).value = value;
+  for (const category of CATEGORY_NAMES) {
+    const values = settings[category] as unknown as Record<string, number | boolean>;
+    const toggle = document.getElementById(settingId(category, 'enabled'));
+    if (toggle) (toggle as HTMLInputElement).checked = settings[category].enabled;
+    for (const key of Object.keys(SETTING_LIMITS[category])) {
+      const input = document.getElementById(settingId(category, key));
+      if (input) (input as HTMLInputElement).value = String(values[key]);
     }
-  };
-
-  // Accessibility
-  set('settings-a11y-enabled', settings.accessibility.enabled);
-  set('settings-a11y-missingAltDeduction', String(settings.accessibility.missingAltDeduction));
-  set('settings-a11y-missingAltCap', String(settings.accessibility.missingAltCap));
-  set('settings-a11y-unlabelledInputDeduction', String(settings.accessibility.unlabelledInputDeduction));
-  set('settings-a11y-unlabelledInputCap', String(settings.accessibility.unlabelledInputCap));
-  set('settings-a11y-headingHierarchyDeduction', String(settings.accessibility.headingHierarchyDeduction));
-
-  // SEO
-  set('settings-seo-enabled', settings.seo.enabled);
-  set('settings-seo-titleMinLength', String(settings.seo.titleMinLength));
-  set('settings-seo-titleMaxLength', String(settings.seo.titleMaxLength));
-  set('settings-seo-metaDescMinLength', String(settings.seo.metaDescMinLength));
-  set('settings-seo-metaDescMaxLength', String(settings.seo.metaDescMaxLength));
-  set('settings-seo-noTitleDeduction', String(settings.seo.noTitleDeduction));
-  set('settings-seo-noMetaDescDeduction', String(settings.seo.noMetaDescDeduction));
-  set('settings-seo-noH1Deduction', String(settings.seo.noH1Deduction));
-  set('settings-seo-multipleH1Deduction', String(settings.seo.multipleH1Deduction));
-
-  // Performance
-  set('settings-perf-enabled', settings.performance.enabled);
-  set('settings-perf-imageMaxWidth', String(settings.performance.imageMaxWidth));
-  set('settings-perf-imageMaxHeight', String(settings.performance.imageMaxHeight));
-  set('settings-perf-lazyLoadThreshold', String(settings.performance.lazyLoadThreshold));
-  set('settings-perf-externalResourcesThreshold', String(settings.performance.externalResourcesThreshold));
-  set('settings-perf-externalResourcesDeductionPerResource', String(settings.performance.externalResourcesDeductionPerResource));
-  set('settings-perf-externalResourcesDeductionCap', String(settings.performance.externalResourcesDeductionCap));
-  set('settings-perf-inlineStylesThreshold', String(settings.performance.inlineStylesThreshold));
-  set('settings-perf-externalLinksDeductionCap', String(settings.performance.externalLinksDeductionCap));
-
-  // Apply disabled state
-  updateSectionDisabledState('settings-a11y-body', settings.accessibility.enabled);
-  updateSectionDisabledState('settings-seo-body', settings.seo.enabled);
-  updateSectionDisabledState('settings-perf-body', settings.performance.enabled);
+    updateSectionDisabledState(
+      settingId(category, 'body'),
+      settings[category].enabled
+    );
+  }
 }
 
 export function collectSettings(): AnalyzerSettings {
   const num = (id: string, fallback: number): number => {
-    const input = document.getElementById(id) as HTMLInputElement;
+    const input = document.getElementById(id) as HTMLInputElement | null;
+    if (!input) return fallback;
     const val = Number(input.value);
     if (!Number.isFinite(val) || input.value.trim() === '') return fallback;
     const min = input.min === '' ? Number.NEGATIVE_INFINITY : Number(input.min);
     const max = input.max === '' ? Number.POSITIVE_INFINITY : Number(input.max);
     return Math.min(max, Math.max(min, Math.trunc(val)));
   };
-  const bool = (id: string): boolean =>
-    (document.getElementById(id) as HTMLInputElement).checked;
-  const d = DEFAULT_SETTINGS;
 
   const settings: AnalyzerSettings = {
-    accessibility: {
-      enabled: bool('settings-a11y-enabled'),
-      missingAltDeduction: num('settings-a11y-missingAltDeduction', d.accessibility.missingAltDeduction),
-      missingAltCap: num('settings-a11y-missingAltCap', d.accessibility.missingAltCap),
-      unlabelledInputDeduction: num('settings-a11y-unlabelledInputDeduction', d.accessibility.unlabelledInputDeduction),
-      unlabelledInputCap: num('settings-a11y-unlabelledInputCap', d.accessibility.unlabelledInputCap),
-      headingHierarchyDeduction: num('settings-a11y-headingHierarchyDeduction', d.accessibility.headingHierarchyDeduction),
-    },
-    seo: {
-      enabled: bool('settings-seo-enabled'),
-      titleMinLength: num('settings-seo-titleMinLength', d.seo.titleMinLength),
-      titleMaxLength: num('settings-seo-titleMaxLength', d.seo.titleMaxLength),
-      metaDescMinLength: num('settings-seo-metaDescMinLength', d.seo.metaDescMinLength),
-      metaDescMaxLength: num('settings-seo-metaDescMaxLength', d.seo.metaDescMaxLength),
-      noTitleDeduction: num('settings-seo-noTitleDeduction', d.seo.noTitleDeduction),
-      noMetaDescDeduction: num('settings-seo-noMetaDescDeduction', d.seo.noMetaDescDeduction),
-      noH1Deduction: num('settings-seo-noH1Deduction', d.seo.noH1Deduction),
-      multipleH1Deduction: num('settings-seo-multipleH1Deduction', d.seo.multipleH1Deduction),
-    },
-    performance: {
-      enabled: bool('settings-perf-enabled'),
-      imageMaxWidth: num('settings-perf-imageMaxWidth', d.performance.imageMaxWidth),
-      imageMaxHeight: num('settings-perf-imageMaxHeight', d.performance.imageMaxHeight),
-      lazyLoadThreshold: num('settings-perf-lazyLoadThreshold', d.performance.lazyLoadThreshold),
-      externalResourcesThreshold: num('settings-perf-externalResourcesThreshold', d.performance.externalResourcesThreshold),
-      externalResourcesDeductionPerResource: num('settings-perf-externalResourcesDeductionPerResource', d.performance.externalResourcesDeductionPerResource),
-      externalResourcesDeductionCap: num('settings-perf-externalResourcesDeductionCap', d.performance.externalResourcesDeductionCap),
-      inlineStylesThreshold: num('settings-perf-inlineStylesThreshold', d.performance.inlineStylesThreshold),
-      externalLinksDeductionCap: num('settings-perf-externalLinksDeductionCap', d.performance.externalLinksDeductionCap),
-    },
+    accessibility: { ...DEFAULT_SETTINGS.accessibility },
+    seo: { ...DEFAULT_SETTINGS.seo },
+    performance: { ...DEFAULT_SETTINGS.performance },
   };
+  for (const category of CATEGORY_NAMES) {
+    const values = settings[category] as unknown as Record<string, number | boolean>;
+    const defaults = DEFAULT_SETTINGS[category] as unknown as Record<string, number>;
+    values.enabled = (
+      document.getElementById(settingId(category, 'enabled')) as HTMLInputElement
+    ).checked;
+    for (const key of Object.keys(SETTING_LIMITS[category])) {
+      values[key] = num(settingId(category, key), defaults[key]);
+    }
+  }
   return sanitizeSettings(settings);
 }
 

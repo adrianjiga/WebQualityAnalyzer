@@ -1,4 +1,5 @@
 import type { AnalysisResult, CategoryResult, Issue } from '../../src/content/content';
+import { SETTING_LIMITS } from '../../src/shared/settings';
 
 export function buildCategory(
   score: number,
@@ -83,33 +84,16 @@ export function setupPopupDOM(): void {
 
   // Populate settings tab panel with the settings UI elements
   const settingsPanel = document.getElementById('settings-tab')!;
-  const settingsIds: Array<[string, string, boolean]> = [
-    // [id, type, isCheckbox]
-    ['settings-a11y-enabled', 'checkbox', true],
-    ['settings-a11y-missingAltDeduction', 'number', false],
-    ['settings-a11y-missingAltCap', 'number', false],
-    ['settings-a11y-unlabelledInputDeduction', 'number', false],
-    ['settings-a11y-unlabelledInputCap', 'number', false],
-    ['settings-a11y-headingHierarchyDeduction', 'number', false],
-    ['settings-seo-enabled', 'checkbox', true],
-    ['settings-seo-titleMinLength', 'number', false],
-    ['settings-seo-titleMaxLength', 'number', false],
-    ['settings-seo-metaDescMinLength', 'number', false],
-    ['settings-seo-metaDescMaxLength', 'number', false],
-    ['settings-seo-noTitleDeduction', 'number', false],
-    ['settings-seo-noMetaDescDeduction', 'number', false],
-    ['settings-seo-noH1Deduction', 'number', false],
-    ['settings-seo-multipleH1Deduction', 'number', false],
-    ['settings-perf-enabled', 'checkbox', true],
-    ['settings-perf-imageMaxWidth', 'number', false],
-    ['settings-perf-imageMaxHeight', 'number', false],
-    ['settings-perf-lazyLoadThreshold', 'number', false],
-    ['settings-perf-externalResourcesThreshold', 'number', false],
-    ['settings-perf-externalResourcesDeductionPerResource', 'number', false],
-    ['settings-perf-externalResourcesDeductionCap', 'number', false],
-    ['settings-perf-inlineStylesThreshold', 'number', false],
-    ['settings-perf-externalLinksDeductionCap', 'number', false],
-  ];
+  const prefixes = { accessibility: 'a11y', seo: 'seo', performance: 'perf' } as const;
+  const settingsIds: Array<[string, string, boolean]> = (
+    Object.keys(prefixes) as Array<keyof typeof prefixes>
+  ).flatMap((category) => [
+    [`settings-${prefixes[category]}-enabled`, 'checkbox', true] as [string, string, boolean],
+    ...Object.keys(SETTING_LIMITS[category]).map(
+      (key) =>
+        [`settings-${prefixes[category]}-${key}`, 'number', false] as [string, string, boolean]
+    ),
+  ]);
 
   settingsIds.forEach(([id, type]) => {
     const input = document.createElement('input');
