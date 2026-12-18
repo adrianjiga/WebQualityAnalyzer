@@ -21,6 +21,7 @@ The analyzers are pure DOM logic with no extension coupling, which is what makes
 - **Accessibility** — detects a missing page language, missing alt text, unlabelled form inputs, empty links and buttons, and broken heading hierarchy
 - **SEO** — checks page title length, meta description, H1 presence, `noindex`, viewport, non-descriptive link text, canonical URL, and Open Graph tags
 - **Performance** — measures largest contentful paint, layout shift, server response time, transferred bytes and request count on the current load, and flags oversized images, missing lazy-loading, excessive external resources, and inline styles
+- **Web components and embedded frames** — checks reach inside open shadow roots, and the accessibility checks also cover same-origin iframes
 - **Overall score** — 0–100 average across enabled categories
 - **Expandable issue panels** — each issue expands to list the CSS selector and HTML snippet of every offending element (the first 25)
 - **Perfect Score** — each category shows a "Perfect Score!" banner when it passes all checks with no suggestions
@@ -122,6 +123,7 @@ cy.readFile('node_modules/webqualityanalyzer/dist/lib/wqa.js').then((src) => {
 | `analyzeAccessibility` / `analyzeSEO` / `analyzePerformance` | Individual analyzers, each returning a `CategoryResult`. |
 | `getCssSelector(el)` / `getHtmlSnippet(el)` | DOM helpers used to locate offending elements. |
 | `DEFAULT_SETTINGS` | Every default threshold. |
+| `NESTED_SELECTOR_SEPARATOR` | The ` >>> ` that joins a shadow host or frame to the path inside it. |
 | `MAX_ISSUE_ELEMENTS` | How many elements an issue lists (25). `count` always holds the full total. |
 
 Each issue has a stable `ruleId`. Assert on that rather than on `type` or `message`, which are display text:
@@ -135,6 +137,10 @@ const emptyLinks = issues.find((issue) => issue.ruleId === 'link-name');
 // emptyLinks.count    -> total number of empty links
 // emptyLinks.elements -> [{ selector, htmlSnippet }, ...] for the first 25
 ```
+
+An element inside a shadow root or a same-origin iframe gets a selector made of two parts joined by `NESTED_SELECTOR_SEPARATOR` (` >>> `): the host or frame element, then the path inside it, for example `my-card#promo >>> div.media > img`. It is not a valid CSS selector on its own; split on the separator and query each part in turn.
+
+Not covered: closed shadow roots, cross-origin iframes, and (for SEO and performance) any iframe, since a framed document is a separate page.
 
 | Category | Rule ids |
 |---|---|

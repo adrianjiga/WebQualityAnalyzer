@@ -47,11 +47,15 @@ WebQualityAnalyzer ships **two products from one source tree**: a Chrome and Fir
 - `content.ts` — thin orchestrator: validates settings, exposes `analyzeWithSettings` on `globalThis[ANALYZER_GLOBAL]`, delegates to `analyze.ts`, re-exports types
 - `analyze.ts` — `performQualityAnalysis`: runs the enabled analyzers and folds the scores. **Deliberately separate from `content.ts`**, which assigns the injected analyzer to `globalThis` at module scope — importing that outside the extension fires the side effect. Keeping the analysis here is what lets `src/index.ts` expose it to any caller with a DOM
 - `types.ts` — `AnalysisResult`, `CategoryResult`, `Issue` interface definitions
-- `utils.ts` — `getCssSelector`, `getHtmlSnippet`, `escapeCssIdentifier` and `isRendered` DOM helpers used by analyzers
+- `utils.ts` — DOM helpers used by analyzers: `getCssSelector`, `getHtmlSnippet`, `escapeCssIdentifier`, `isRendered`, `isAriaHidden`, `styleOf`, `describeElements`, and the nested-content pair `createScope` / `queryAll`
 - `analyzers/accessibility.ts` — document language, missing alt text (images and image inputs), unlabelled inputs, empty links and buttons, heading hierarchy
 - `analyzers/seo.ts` — title length, meta description, H1, `noindex`, viewport, non-descriptive link text, canonical, Open Graph
 - `metrics.ts` — `readPageMetrics` (server response, transferred bytes, request count, largest contentful paint, layout shift) and `cumulativeLayoutShift`. Reads only what already happened: Navigation and Resource Timing via `performance.getEntriesByType`, and buffered `largest-contentful-paint` / `layout-shift` entries via `observe({ buffered: true })` followed by a **synchronous `takeRecords()`**. That is what keeps `analyzePage` synchronous; verified in Chromium and Firefox. Entry types missing from `PerformanceObserver.supportedEntryTypes` are skipped (Firefox has no `layout-shift`), and the matching check is not run rather than reported as passing
 - `analyzers/performance.ts` — measured checks from `metrics.ts` (largest paint, layout shift, server response, page weight, request count), images larger than displayed, oversized images, lazy-loading, external resources, inline styles
+
+**Analyzers never call `document.querySelectorAll` for page content.** They build a scope once with `createScope(includeFrames)` and query it with `queryAll(scope, selector)`, which also returns elements inside open shadow roots (and, when `includeFrames` is true, same-origin iframes) in tree order. With nothing nested the scope is `{ elements: null }` and `queryAll` falls through to `document.querySelectorAll`, so ordinary pages pay nothing. Accessibility passes `true`; SEO and performance pass nothing, because a framed document is a separate page for those purposes. `<head>` lookups (meta tags, canonical) stay on `document`.
+
+For an element inside a shadow root or frame, `getCssSelector` returns `<host selector> >>> <inner selector>` (`NESTED_SELECTOR_SEPARATOR`). Helpers that look outside the element must respect the boundary: use `el.getRootNode()` for id lookups, `styleOf(el)` rather than the global `getComputedStyle`, and `isAriaHidden(el)` rather than `closest`. A link or button's name is computed over the flattened tree, so content assigned to a `<slot>` counts.
 
 ### Popup module layout
 
@@ -203,6 +207,7 @@ Actions are pinned to commit SHAs for supply-chain security. Dependabot is confi
 | `tests/unit/popup.ui.test.ts`              | `updatePageInfo`, `getScoreColor`, score color thresholds                                                           |
 | `tests/unit/background.test.ts`            | `browser.runtime.onInstalled` registration and callback                                                             |
 | `tests/unit/settings.storage.test.ts`      | `loadSettings`, `saveSettings`, `resetSettings` — empty storage → defaults, partial merge, save, reset             |
+| `tests/unit/content.nested.test.ts`        | `createScope`/`queryAll`, nested selectors, and every analyzer against shadow roots, slotted content and same-origin iframes |
 | `tests/unit/content.metrics.test.ts`       | `readPageMetrics`, `cumulativeLayoutShift` session windows, each measured check and its thresholds, images larger than displayed, and the popup measurements card |
 | `tests/unit/issue.elements.test.ts`        | The full list of `ruleId`s, `count`/`elements` on element-level issues, the `MAX_ISSUE_ELEMENTS` cap, and the popup's per-element rows and "Showing N of M" note |
 | `tests/unit/settings.deductions.test.ts`   | Every deduction setting changes the score; every numeric setting has limits and a labelled popup input with matching bounds; stored settings that predate a setting load with its default |
