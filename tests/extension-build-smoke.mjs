@@ -46,6 +46,20 @@ for (const browser of ['chrome', 'firefox']) {
       );
     }
   }
+  for (const size of ['16', '48', '128']) {
+    if (!manifest.icons?.[size]) {
+      throw new Error(`${browser} manifest has no ${size}px icon`);
+    }
+  }
+  if (
+    browser === 'firefox' &&
+    !Array.isArray(
+      manifest.browser_specific_settings?.gecko?.data_collection_permissions
+        ?.required
+    )
+  ) {
+    throw new Error('firefox manifest does not declare data collection');
+  }
   const backgroundScripts = manifest.background?.service_worker
     ? [manifest.background.service_worker]
     : manifest.background?.scripts;
@@ -58,6 +72,8 @@ for (const browser of ['chrome', 'firefox']) {
     'popup.bundle.js',
     'content.bundle.js',
     ...backgroundScripts,
+    ...Object.values(manifest.icons ?? {}),
+    ...Object.values(manifest.action?.default_icon ?? {}),
   ]) {
     await access(join(outputDirectory, file));
   }
