@@ -348,6 +348,46 @@ describe('runAnalysis', () => {
     );
   });
 
+  it('rejects a response whose metrics are not numbers', async () => {
+    (chrome.tabs.query as jest.Mock).mockResolvedValueOnce([
+      { id: 1, url: 'https://example.com' },
+    ]);
+    const result = buildResult();
+    mockAnalysisResponse({
+      ...result,
+      categories: {
+        ...result.categories,
+        performance: { score: 90, issues: [], suggestions: [], metrics: { lcpMs: 'fast' } },
+      },
+    });
+
+    await runAnalysis();
+
+    expect(document.getElementById('overview-tab')?.textContent).toContain(
+      'analysis response was invalid'
+    );
+  });
+
+  it('shows measurements returned by the page', async () => {
+    (chrome.tabs.query as jest.Mock).mockResolvedValueOnce([
+      { id: 1, url: 'https://example.com' },
+    ]);
+    const result = buildResult();
+    mockAnalysisResponse({
+      ...result,
+      categories: {
+        ...result.categories,
+        performance: { score: 100, issues: [], suggestions: [], metrics: { lcpMs: 900 } },
+      },
+    });
+
+    await runAnalysis();
+
+    expect(
+      document.querySelector('#performance-tab .measurement dd')?.textContent
+    ).toBe('900 ms');
+  });
+
   it('accepts a response whose issues list their elements', async () => {
     (chrome.tabs.query as jest.Mock).mockResolvedValueOnce([
       { id: 1, url: 'https://example.com' },

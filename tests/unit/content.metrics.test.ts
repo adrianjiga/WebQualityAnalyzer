@@ -3,7 +3,9 @@ import {
   cumulativeLayoutShift,
   readPageMetrics,
 } from '../../src/content/metrics';
+import { displayCategoryContent } from '../../src/popup/popup';
 import { DEFAULT_SETTINGS } from '../../src/shared/settings';
+import { buildCategory } from '../helpers/popup';
 
 type Entries = Record<string, unknown[]>;
 
@@ -233,5 +235,51 @@ describe('oversized images', () => {
       oversizedImageRatio: 1,
     });
     expect(result.score).toBe(90);
+  });
+});
+
+describe('popup measurements', () => {
+  let container: HTMLDivElement;
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+  });
+
+  it('lists the measurements that are present, with units', () => {
+    displayCategoryContent(
+      container,
+      { ...buildCategory(100), metrics: { lcpMs: 1200, cls: 0.02, transferKb: 512 } },
+      '⚡'
+    );
+    const rows = Array.from(container.querySelectorAll('.measurement')).map(
+      (row) => row.textContent?.replace(/\s+/g, ' ').trim()
+    );
+    expect(rows).toEqual([
+      'Largest contentful paint 1200 ms',
+      'Cumulative layout shift 0.02',
+      'Transferred 512 KB',
+    ]);
+    expect(container.textContent).toContain('Perfect Score!');
+  });
+
+  it('lists measurements below the issues', () => {
+    displayCategoryContent(
+      container,
+      {
+        ...buildCategory(90, [
+          { ruleId: 'request-count', type: 'Request Count', message: 'm', severity: 'low' },
+        ]),
+        metrics: { requestCount: 140 },
+      },
+      '⚡'
+    );
+    expect(container.querySelector('.measurement dd')?.textContent).toBe('140');
+  });
+
+  it('renders no measurements card without metrics', () => {
+    displayCategoryContent(container, buildCategory(100), '⚡');
+    displayCategoryContent(container, { ...buildCategory(100), metrics: {} }, '⚡');
+    expect(container.querySelector('.measurements')).toBeNull();
   });
 });
