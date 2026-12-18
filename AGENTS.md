@@ -161,7 +161,7 @@ Webpack accepts `--env browser=chrome|firefox` and outputs to `dist/<browser>/`.
 
 - `dist/chrome/` — load via `chrome://extensions` → Load unpacked
 - `dist/firefox/` — load via `about:debugging` → Load Temporary Add-on → select `manifest.json`
-- `dist/packages/` — store uploads from `npm run package` (`scripts/package.mjs`, needs the `zip` command; source maps left out)
+- `dist/packages/` — store uploads from `npm run package` (`scripts/package.mjs`, needs the `zip` command; source maps left out). The Firefox add-on id (`browser_specific_settings.gecko.id` in `src/manifest.firefox.json`) is still a placeholder and must be replaced before the first upload to addons.mozilla.org; it cannot be changed afterwards
 - `dist/lib/` — **committed to git.** `wqa.js` IIFE, `wqa.mjs` ESM, and `.d.ts` files
 
 `dist/lib/` is the only build output in version control. Consumers install it as a git dependency (`npm i -D github:adrianjiga/WebQualityAnalyzer`), which has no publish step and no build-on-install, so the artifact has to be present in the tree. `.gitignore` uses `dist/*` + `!dist/lib/` — note that a bare `!dist/lib/wqa.js` under a `dist` rule does nothing, because **git will not descend into an ignored directory** to find a negated file.
