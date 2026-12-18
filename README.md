@@ -40,6 +40,7 @@ npm run build         # Chrome, Firefox, browser-global and ESM library bundles,
 npm run build:chrome  # Chrome extension only     → dist/chrome/
 npm run build:firefox # Firefox extension only    → dist/firefox/
 npm run build:lib     # injectable library only   → dist/lib/ (bundle + .d.ts)
+npm run package       # build both extensions and zip them → dist/packages/
 npm run dev           # watch mode (Chrome)
 npm run dev:firefox   # watch mode (Firefox)
 npm run lint          # ESLint
@@ -65,6 +66,14 @@ For manual Chrome and Firefox extension checks, use [BROWSER_SMOKE_TEST.md](BROW
 2. Open `about:debugging` → **This Firefox**
 3. Click **Load Temporary Add-on...**
 4. Select `dist/firefox/manifest.json`
+
+### Packaging for the stores
+
+`npm run package` builds both extensions and writes `dist/packages/webqualityanalyzer-<browser>-<version>.zip`, leaving out source maps. It needs the `zip` command. The version comes from the manifest.
+
+Before submitting to addons.mozilla.org, replace the placeholder add-on id (`browser_specific_settings.gecko.id`) in `src/manifest.firefox.json`; it cannot be changed after the first upload. The Firefox manifest declares that the extension collects no data.
+
+The icons in `src/icons/` are rendered from `icon.svg` at 16, 48 and 128 px.
 
 ## Use as a library
 
