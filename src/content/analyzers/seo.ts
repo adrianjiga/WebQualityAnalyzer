@@ -1,5 +1,5 @@
 import type { CategoryResult, Issue } from '../types';
-import { describeElements } from '../utils';
+import { createScope, describeElements, queryAll } from '../utils';
 import { SeoSettings, DEFAULT_SETTINGS } from '../../shared/settings';
 
 const VAGUE_LINK_TEXT = new Set([
@@ -92,7 +92,8 @@ export function analyzeSEO(
   }
 
   // Check for H1 heading
-  const h1Elements = document.querySelectorAll('h1');
+  const scope = createScope();
+  const h1Elements = queryAll(scope, 'h1');
   const h1Count = h1Elements.length;
   if (h1Count === 0) {
     issues.push({
@@ -142,7 +143,7 @@ export function analyzeSEO(
     score -= settings.noViewportDeduction;
   }
 
-  const vagueLinks = Array.from(document.querySelectorAll('a[href]')).filter(
+  const vagueLinks = queryAll(scope, 'a[href]').filter(
     (link) =>
       VAGUE_LINK_TEXT.has(
         (link.textContent ?? '')

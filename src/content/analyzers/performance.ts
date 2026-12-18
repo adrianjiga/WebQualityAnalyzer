@@ -1,5 +1,5 @@
 import type { CategoryResult, Issue } from '../types';
-import { describeElements } from '../utils';
+import { createScope, describeElements, queryAll } from '../utils';
 import { readPageMetrics } from '../metrics';
 import { PerformanceSettings, DEFAULT_SETTINGS } from '../../shared/settings';
 
@@ -11,7 +11,8 @@ export function analyzePerformance(
   let score = 100;
 
   // Check for large images
-  const images = document.querySelectorAll('img');
+  const scope = createScope();
+  const images = queryAll<HTMLImageElement>(scope, 'img');
   const largeImages = Array.from(images).filter((img) => {
     return img.naturalWidth > settings.imageMaxWidth || img.naturalHeight > settings.imageMaxHeight;
   });
@@ -148,7 +149,7 @@ export function analyzePerformance(
 
   // Check for external resources
   const externalResources = new Set<string>();
-  document.querySelectorAll('script[src], link[rel~="stylesheet"][href]').forEach((resource) => {
+  queryAll(scope, 'script[src], link[rel~="stylesheet"][href]').forEach((resource) => {
     const attribute = resource.tagName.toLowerCase() === 'script' ? 'src' : 'href';
     const rawUrl = resource.getAttribute(attribute);
     if (!rawUrl) return;
@@ -182,7 +183,7 @@ export function analyzePerformance(
   }
 
   // Check for inline styles
-  const elementsWithInlineStyles = document.querySelectorAll('[style]');
+  const elementsWithInlineStyles = queryAll(scope, '[style]');
   if (elementsWithInlineStyles.length > settings.inlineStylesThreshold) {
     issues.push({
       ruleId: 'inline-styles',
@@ -196,7 +197,7 @@ export function analyzePerformance(
   }
 
   // Check for new-tab external links without rel=noopener
-  const externalLinks = Array.from(document.querySelectorAll('a[href]')).filter(
+  const externalLinks = queryAll(scope, 'a[href]').filter(
     (link) => {
       const href = link.getAttribute('href');
       if (!href) return false;

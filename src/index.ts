@@ -19,6 +19,7 @@ export {
   getCssSelector,
   getHtmlSnippet,
   MAX_ISSUE_ELEMENTS,
+  NESTED_SELECTOR_SEPARATOR,
 } from './content/utils';
 
 export type {
