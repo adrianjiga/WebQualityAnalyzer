@@ -1,34 +1,42 @@
-# Web Quality Analyzer
+<p align="center">
+  <img src="src/icons/icon-128.png" alt="" width="96" height="96">
+</p>
 
-Audits web pages for accessibility, SEO, and performance issues and gives an instant quality score.
+<h1 align="center">Web Quality Analyzer</h1>
 
-> **Architecture** — this repository is one of six that behave as a single system.
-> The [cross-repo architecture notes](https://adrianjiga.github.io/qa/architecture)
-> cover the `data-cy` contract, the coordinated-deploy problem, and the known gaps.
+<p align="center">
+  Audits a web page for accessibility, SEO and performance problems, and scores it from 0 to 100.
+</p>
 
-Ships in two forms from one codebase:
+<p align="center">
+  <a href="https://github.com/adrianjiga/WebQualityAnalyzer/actions/workflows/ci.yml"><img src="https://github.com/adrianjiga/WebQualityAnalyzer/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/adrianjiga/WebQualityAnalyzer/actions/workflows/tests.yml"><img src="https://github.com/adrianjiga/WebQualityAnalyzer/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/adrianjiga/WebQualityAnalyzer/releases/latest"><img src="https://img.shields.io/github/v/release/adrianjiga/WebQualityAnalyzer" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/adrianjiga/WebQualityAnalyzer" alt="MIT license"></a>
+</p>
 
-- **A Chrome and Firefox Manifest V3 browser extension** — point it at a page, get a scored report in a popup.
-- **An injectable library** (`dist/lib/wqa.js`) — the same analyzers, callable from a test runner, a CI script, or a browser console. See [Use as a library](#use-as-a-library).
+One codebase, two ways to use it:
 
-The analyzers are pure DOM logic with no extension coupling, which is what makes the second form possible.
+- **Browser extension** for Chrome and Firefox (Manifest V3): open the popup on any page and get a scored report. See [Loading the extension](#loading-the-extension).
+- **Injectable library** (`dist/lib/wqa.js`): the same checks from Playwright, Cypress, a CI script or the browser console. See [Use as a library](#use-as-a-library).
 
-[![CI](https://github.com/adrianjiga/WebQualityAnalyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/adrianjiga/WebQualityAnalyzer/actions/workflows/ci.yml)
-[![Tests](https://github.com/adrianjiga/WebQualityAnalyzer/actions/workflows/tests.yml/badge.svg)](https://github.com/adrianjiga/WebQualityAnalyzer/actions/workflows/tests.yml)
+The extension asks for no site access up front and collects no data. It runs only on the page you click Analyze on.
 
 ## Features
 
-- **Accessibility** — detects a missing page language, missing alt text, unlabelled form inputs, empty links and buttons, and broken heading hierarchy
-- **SEO** — checks page title length, meta description, H1 presence, `noindex`, viewport, non-descriptive link text, canonical URL, and Open Graph tags
-- **Performance** — measures largest contentful paint, layout shift, server response time, transferred bytes and request count on the current load, and flags oversized images, missing lazy-loading, excessive external resources, and inline styles
-- **Web components and embedded frames** — checks reach inside open shadow roots, and the accessibility checks also cover same-origin iframes
-- **Overall score** — 0–100 average across enabled categories
-- **Expandable issue panels** — each issue expands to list the CSS selector and HTML snippet of every offending element (the first 25)
-- **Show on page** — each listed element has a button that scrolls the page to it and outlines it for a moment
-- **Results survive closing the popup** — reopening it on the same page shows the last analysis until the browser session ends
-- **Perfect Score** — each category shows a "Perfect Score!" banner when it passes all checks with no suggestions
-- **Settings tab** — configure each analyzer: toggle on/off and adjust all scoring thresholds; settings persist via `browser.storage.local`
-- **Export** — download the full analysis as a JSON file
+**What it checks**
+
+- **Accessibility** — page language, alt text, form labels, empty links and buttons, heading order
+- **SEO** — title and meta description length, H1, `noindex`, viewport, vague link text, canonical URL, Open Graph tags
+- **Performance** — largest contentful paint, layout shift, server response time, page weight and request count as measured on the current load, plus oversized images, missing lazy-loading, external resources and inline styles
+- **Web components and frames** — every check looks inside open shadow roots; accessibility checks also cover same-origin iframes
+
+**What you get**
+
+- **A score per category and overall**, with every deduction and threshold adjustable in the Settings tab
+- **Every offending element** (the first 25 per issue) with its CSS selector and HTML snippet, and a **Show on page** button that scrolls to it and outlines it
+- **The last analysis kept per tab**, so closing the popup does not lose it
+- **JSON export** of the full report
 
 ## Development setup
 
@@ -206,6 +214,10 @@ npx jest tests/unit/content.core.test.ts  # single file
 Coverage thresholds (all enforced): **80% statements, branches, functions, and lines**. Run `npm test -- --coverage` to see current coverage; `jest.config.ts` is the source of truth for the enforced thresholds.
 
 ## Architecture
+
+> **Architecture** — this repository is one of six that behave as a single system.
+> The [cross-repo architecture notes](https://adrianjiga.github.io/qa/architecture)
+> cover the `data-cy` contract, the coordinated-deploy problem, and the known gaps.
 
 Three Webpack bundles from one source tree — two extension contexts plus the library:
 
