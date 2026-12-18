@@ -20,6 +20,7 @@ export {
   getHtmlSnippet,
   MAX_ISSUE_ELEMENTS,
   NESTED_SELECTOR_SEPARATOR,
+  resolveSelector,
 } from './content/utils';
 
 export type {
