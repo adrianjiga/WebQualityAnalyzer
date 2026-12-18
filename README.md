@@ -48,7 +48,7 @@ npm test              # Jest test suite (with coverage)
 npm run test:e2e      # Playwright: the built extension in Chromium, the library in Chromium and Firefox
 ```
 
-`npm run test:e2e` needs the browsers once: `npx playwright install chromium firefox`. [BROWSER_SMOKE_TEST.md](BROWSER_SMOKE_TEST.md) lists what it covers and the manual checks that remain, mainly the extension in Firefox. CI also validates the built manifests and expected extension/package outputs.
+`npm run test:e2e` needs the browsers once: `npx playwright install chromium firefox`. It opens the popup as a tab, so two things are still only checked by hand: clicking the toolbar button (the `activeTab` grant) and the extension loaded in Firefox. CI also validates the built manifests and expected extension/package outputs.
 
 > **After changing anything under `src/content/analyzers/`, `src/content/analyze.ts`, `src/content/utils.ts`, `src/shared/settings.ts`, or `src/index.ts`, run `npm run build:lib` and commit the result.** `dist/lib/` is committed (see [Use as a library](#use-as-a-library)) and CI fails if it is stale.
 

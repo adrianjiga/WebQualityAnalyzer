@@ -233,7 +233,7 @@ Jest ignores this directory (`testPathIgnorePatterns`); `npm run test:e2e` runs 
 - `extension.spec.ts` — analyze, show on page, settings persistence, export, restricted page, restore
 - `library.spec.ts` — `dist/lib/wqa.js` in both browsers, including the missing `cls` in Firefox
 
-Playwright cannot click the toolbar button, so the popup runs as a tab and the real `activeTab` grant is not exercised; that and the Firefox extension stay on the manual list in `BROWSER_SMOKE_TEST.md`. **ts-loader type-checks everything in `tsconfig.json`, including `tests/e2e/`**, so a type error there fails the extension build.
+Playwright cannot click the toolbar button, so the popup runs as a tab and the real `activeTab` grant is not exercised; that and the extension loaded in Firefox are only checked by hand. **ts-loader type-checks everything in `tsconfig.json`, including `tests/e2e/`**, so a type error there fails the extension build.
 
 ### Setup
 
