@@ -475,3 +475,29 @@ details[open] > .settings-section-header::before {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+
+.issue-locate {
+  margin-top: 6px;
+  padding: 3px 8px;
+  font-size: 11px;
+  color: #0a2540;
+  background: #ffffff;
+  border: 1px solid #c4cdd6;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.issue-locate:hover {
+  background: #e8edf2;
+}
+
+.issue-locate:focus-visible {
+  outline: 2px solid #0070f3;
+  outline-offset: 1px;
+}
+
+.page-restored-note {
+  margin-top: 4px;
+  font-size: 11px;
+  color: #697b8f;
+}
