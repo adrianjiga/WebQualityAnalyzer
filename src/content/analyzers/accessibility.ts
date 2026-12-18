@@ -1,5 +1,12 @@
 import type { CategoryResult, Issue } from '../types';
-import { describeElements, isRendered } from '../utils';
+import {
+  createScope,
+  describeElements,
+  isAriaHidden,
+  isRendered,
+  queryAll,
+  styleOf,
+} from '../utils';
 import {
   AccessibilitySettings,
   DEFAULT_SETTINGS,
@@ -15,34 +22,41 @@ function hasAriaName(el: Element): boolean {
       .getAttribute('aria-labelledby')
       ?.trim()
       .split(/\s+/)
-      .some((id) => document.getElementById(id)?.textContent?.trim())
+      .some((id) =>
+        (el.getRootNode() as Document | ShadowRoot)
+          .getElementById?.(id)
+          ?.textContent?.trim()
+      )
   );
 }
 
-function hasExposedText(node: Node): boolean {
+function hasExposedName(node: Node): boolean {
   if (node.nodeType === Node.TEXT_NODE) return Boolean(node.textContent?.trim());
   if (node.nodeType !== Node.ELEMENT_NODE) return false;
   const el = node as Element;
   if (el.getAttribute('aria-hidden') === 'true') return false;
-  const style = getComputedStyle(el);
+  const style = styleOf(el);
   if (style.display === 'none' || style.visibility === 'hidden') return false;
-  return Array.from(el.childNodes).some(hasExposedText);
+  if (
+    (
+      el.getAttribute('alt') ??
+      el.getAttribute('aria-label') ??
+      el.getAttribute('title')
+    )?.trim()
+  ) {
+    return true;
+  }
+  const assigned =
+    el.localName === 'slot'
+      ? (el as HTMLSlotElement).assignedNodes({ flatten: true })
+      : [];
+  const children = assigned.length > 0 ? assigned : Array.from(el.childNodes);
+  return children.some(hasExposedName);
 }
 
 function hasAccessibleName(el: Element): boolean {
   if (hasAriaName(el) || el.getAttribute('title')?.trim()) return true;
-  if (el.textContent?.trim() && hasExposedText(el)) return true;
-  return Array.from(
-    el.querySelectorAll('img[alt], [aria-label], [title]')
-  ).some(
-    (child) =>
-      !child.closest('[aria-hidden="true"]') &&
-      (
-        child.getAttribute('alt') ??
-        child.getAttribute('aria-label') ??
-        child.getAttribute('title')
-      )?.trim()
-  );
+  return Array.from(el.childNodes).some(hasExposedName);
 }
 
 function isEmptyButton(el: Element): boolean {
@@ -55,7 +69,7 @@ function isEmptyButton(el: Element): boolean {
 }
 
 function isExposed(el: Element): boolean {
-  return !el.closest('[aria-hidden="true"]') && isRendered(el);
+  return !isAriaHidden(el) && isRendered(el);
 }
 
 export function analyzeAccessibility(
@@ -77,10 +91,12 @@ export function analyzeAccessibility(
   }
 
   // Check for missing alt text on images
-  const images = document.querySelectorAll<HTMLImageElement | HTMLInputElement>(
+  const scope = createScope(true);
+  const images = queryAll<HTMLImageElement | HTMLInputElement>(
+    scope,
     'img, input[type="image" i]'
   );
-  const imagesWithoutAlt = Array.from(images).filter(
+  const imagesWithoutAlt = images.filter(
     (img) =>
       (!img.hasAttribute('alt') ||
         (img.alt.length > 0 && img.alt.trim() === '')) &&
@@ -102,10 +118,11 @@ export function analyzeAccessibility(
   }
 
   // Check for form labels
-  const inputs = document.querySelectorAll(
+  const inputs = queryAll(
+    scope,
     'input:not([type="hidden"]), textarea, select'
   );
-  const inputsWithoutLabels = Array.from(inputs).filter((input) => {
+  const inputsWithoutLabels = inputs.filter((input) => {
     const control = input as HTMLInputElement;
     if (
       input.tagName === 'INPUT' &&
@@ -135,7 +152,7 @@ export function analyzeAccessibility(
       'Empty Links',
       'links have no text or accessible name',
       'Give every link text, or an aria-label when it only contains an icon',
-      Array.from(document.querySelectorAll('a[href]')).filter(
+      queryAll(scope, 'a[href]').filter(
         (link) => !hasAccessibleName(link) && isExposed(link)
       ),
       settings.emptyLinkDeduction,
@@ -146,8 +163,9 @@ export function analyzeAccessibility(
       'Empty Buttons',
       'buttons have no text or accessible name',
       'Give every button text, or an aria-label when it only contains an icon',
-      Array.from(
-        document.querySelectorAll('button, [role="button"], input[type="button" i]')
+      queryAll(
+        scope,
+        'button, [role="button"], input[type="button" i]'
       ).filter((button) => isEmptyButton(button) && isExposed(button)),
       settings.emptyButtonDeduction,
       settings.emptyButtonCap,
@@ -167,7 +185,7 @@ export function analyzeAccessibility(
   }
 
   // Check for color contrast (basic check)
-  const elementsWithColor = document.querySelectorAll('[style*="color"]');
+  const elementsWithColor = queryAll(scope, '[style*="color"]');
   if (elementsWithColor.length > 0) {
     suggestions.push(
       'Inline color styles were found; manually check text/background contrast (this analyzer does not calculate contrast ratios)'
@@ -175,7 +193,7 @@ export function analyzeAccessibility(
   }
 
   // Check for heading hierarchy
-  const headings = document.querySelectorAll('h1, h2, h3, h4, h5, h6');
+  const headings = queryAll(scope, 'h1, h2, h3, h4, h5, h6');
   if (headings.length > 0) {
     const headingLevels = Array.from(headings).map(h => parseInt(h.tagName.charAt(1)));
     const skippedHeadings = Array.from(headings).filter(
