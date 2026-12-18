@@ -7,7 +7,7 @@ import type {
   PageMetrics,
 } from '../content/content';
 import { browser } from '../shared/browser';
-import { escapeHtml, getScoreColor, exportResults } from './utils';
+import { el, getScoreColor, exportResults } from './utils';
 import { loadSettings, saveSettings, resetSettings } from './settings';
 import { loadLastResult, saveLastResult } from './lastResult';
 import { AnalyzerSettings, DEFAULT_SETTINGS, SETTING_LIMITS } from '../shared/settings';
@@ -305,22 +305,26 @@ export function updatePageInfo(url: string): void {
 
 export function showLoadingState(): void {
   const overviewTab = document.getElementById('overview-tab') as HTMLDivElement;
-  overviewTab.innerHTML = `
-    <div class="loading">
-      <div class="spinner"></div>
-      <div>Analyzing page quality...</div>
-    </div>
-  `;
+  overviewTab.replaceChildren(
+    el(
+      'div',
+      { class: 'loading' },
+      el('div', { class: 'spinner' }),
+      el('div', {}, 'Analyzing page quality...')
+    )
+  );
 }
 
 export function showError(message: string): void {
   const overviewTab = document.getElementById('overview-tab') as HTMLDivElement;
-  overviewTab.innerHTML = `
-    <div class="empty-state">
-      <div style="color: #dc2626; margin-bottom: 10px;">❌ Error</div>
-      <div>${escapeHtml(message)}</div>
-    </div>
-  `;
+  overviewTab.replaceChildren(
+    el(
+      'div',
+      { class: 'empty-state' },
+      el('div', { class: 'error-title' }, '❌ Error'),
+      el('div', {}, message)
+    )
+  );
 }
 
 export function displayResults(result: AnalysisResult): void {
@@ -330,52 +334,44 @@ export function displayResults(result: AnalysisResult): void {
   displayPerformance(result.categories.performance);
 }
 
+function scoreCard(score: number, label: string): HTMLElement {
+  return el(
+    'div',
+    { class: 'score-card', style: `background: ${getScoreColor(score)};` },
+    el('div', { class: 'score-number' }, String(score)),
+    el('div', { class: 'score-label' }, label)
+  );
+}
+
+function overviewCard(title: string, category: CategoryResult): HTMLElement {
+  return el(
+    'div',
+    { class: 'metric-card' },
+    el(
+      'div',
+      { class: 'metric-header' },
+      el('div', { class: 'metric-title' }, title),
+      el(
+        'div',
+        {
+          class: 'metric-count',
+          style: `background: ${getScoreColor(category.score)};`,
+        },
+        `${category.issues.length} issues`
+      )
+    ),
+    el('div', { class: 'metric-score-label' }, `Score: ${category.score}/100`)
+  );
+}
+
 function displayOverview(result: AnalysisResult): void {
   const overviewTab = document.getElementById('overview-tab') as HTMLDivElement;
-  const scoreColor = getScoreColor(result.score);
-
-  overviewTab.innerHTML = `
-    <div class="score-card" style="background: ${scoreColor};">
-      <div class="score-number">${result.score}</div>
-      <div class="score-label">Overall Quality Score</div>
-    </div>
-    
-    <div class="metric-card">
-      <div class="metric-header">
-        <div class="metric-title">🎯 Accessibility</div>
-        <div class="metric-count" style="background: ${getScoreColor(result.categories.accessibility.score)};">
-          ${result.categories.accessibility.issues.length} issues
-        </div>
-      </div>
-      <div class="metric-score-label">Score: ${
-        result.categories.accessibility.score
-      }/100</div>
-    </div>
-
-    <div class="metric-card">
-      <div class="metric-header">
-        <div class="metric-title">🔍 SEO</div>
-        <div class="metric-count" style="background: ${getScoreColor(result.categories.seo.score)};">
-          ${result.categories.seo.issues.length} issues
-        </div>
-      </div>
-      <div class="metric-score-label">Score: ${
-        result.categories.seo.score
-      }/100</div>
-    </div>
-
-    <div class="metric-card">
-      <div class="metric-header">
-        <div class="metric-title">⚡ Performance</div>
-        <div class="metric-count" style="background: ${getScoreColor(result.categories.performance.score)};">
-          ${result.categories.performance.issues.length} issues
-        </div>
-      </div>
-      <div class="metric-score-label">Score: ${
-        result.categories.performance.score
-      }/100</div>
-    </div>
-  `;
+  overviewTab.replaceChildren(
+    scoreCard(result.score, 'Overall Quality Score'),
+    overviewCard('🎯 Accessibility', result.categories.accessibility),
+    overviewCard('🔍 SEO', result.categories.seo),
+    overviewCard('⚡ Performance', result.categories.performance)
+  );
 }
 
 function displayAccessibility(category: CategoryResult): void {
@@ -549,49 +545,110 @@ const METRIC_LABELS: Array<[keyof PageMetrics, string, string]> = [
   ['requestCount', 'Requests', ''],
 ];
 
-function renderMetrics(metrics: PageMetrics | undefined): string {
-  if (!metrics) return '';
-  const rows = METRIC_LABELS.filter(([key]) => metrics[key] !== undefined)
-    .map(
-      ([key, label, unit]) => `
-        <div class="measurement">
-          <dt>${label}</dt>
-          <dd>${escapeHtml(String(metrics[key]))}${unit}</dd>
-        </div>`
-    )
-    .join('');
-  if (!rows) return '';
-  return `
-    <div class="metric-card">
-      <div class="metric-title">📏 Measured on this load</div>
-      <dl class="measurements">${rows}</dl>
-    </div>
-  `;
+function renderMetrics(metrics: PageMetrics | undefined): HTMLElement | null {
+  if (!metrics) return null;
+  const rows = METRIC_LABELS.filter(([key]) => metrics[key] !== undefined).map(
+    ([key, label, unit]) =>
+      el(
+        'div',
+        { class: 'measurement' },
+        el('dt', {}, label),
+        el('dd', {}, `${metrics[key]}${unit}`)
+      )
+  );
+  if (rows.length === 0) return null;
+  return el(
+    'div',
+    { class: 'metric-card' },
+    el('div', { class: 'metric-title' }, '📏 Measured on this load'),
+    el('dl', { class: 'measurements' }, ...rows)
+  );
 }
 
-function renderIssueElements(issue: Issue): string {
+function renderIssueElements(issue: Issue): Node[] {
   const elements =
     issue.elements ??
     (issue.selector || issue.htmlSnippet
       ? [{ selector: issue.selector ?? '', htmlSnippet: issue.htmlSnippet ?? '' }]
       : []);
+  if (elements.length === 0) return [];
   const total = issue.count ?? elements.length;
-  const rows = elements
-    .map(
-      (element) => `
-        <li class="issue-element">
-          ${element.selector ? `<div class="issue-detail-label">CSS Selector</div><code class="issue-selector">${escapeHtml(element.selector)}</code>` : ''}
-          ${element.htmlSnippet ? `<div class="issue-detail-label">Element</div><code class="issue-snippet">${escapeHtml(element.htmlSnippet)}</code>` : ''}
-          ${element.selector ? `<button type="button" class="issue-locate" data-selector="${escapeHtml(element.selector)}">Show on page</button>` : ''}
-        </li>`
+  const rows = elements.map((element) =>
+    el(
+      'li',
+      { class: 'issue-element' },
+      ...(element.selector
+        ? [
+            el('div', { class: 'issue-detail-label' }, 'CSS Selector'),
+            el('code', { class: 'issue-selector' }, element.selector),
+          ]
+        : []),
+      ...(element.htmlSnippet
+        ? [
+            el('div', { class: 'issue-detail-label' }, 'Element'),
+            el('code', { class: 'issue-snippet' }, element.htmlSnippet),
+          ]
+        : []),
+      element.selector
+        ? el(
+            'button',
+            {
+              type: 'button',
+              class: 'issue-locate',
+              'data-selector': element.selector,
+            },
+            'Show on page'
+          )
+        : null
     )
-    .join('');
-  if (!rows) return '';
-  const note =
-    total > elements.length
-      ? `<div class="issue-elements-note">Showing ${elements.length} of ${total} elements</div>`
-      : '';
-  return `<ol class="issue-elements">${rows}</ol>${note}`;
+  );
+  return [
+    el('ol', { class: 'issue-elements' }, ...rows),
+    ...(total > elements.length
+      ? [
+          el(
+            'div',
+            { class: 'issue-elements-note' },
+            `Showing ${elements.length} of ${total} elements`
+          ),
+        ]
+      : []),
+  ];
+}
+
+function renderIssue(issue: Issue): HTMLElement {
+  return el(
+    'li',
+    { class: `issue-item issue-item--${issue.severity}` },
+    el(
+      'details',
+      {},
+      el(
+        'summary',
+        { class: 'issue-summary' },
+        el('span', {}, el('strong', {}, `${issue.type}:`), ` ${issue.message}`)
+      ),
+      el(
+        'div',
+        { class: 'issue-detail' },
+        ...renderIssueElements(issue),
+        el(
+          'span',
+          { class: `severity-badge severity-badge--${issue.severity}` },
+          issue.severity
+        )
+      )
+    )
+  );
+}
+
+function listCard(title: string, items: HTMLElement[]): HTMLElement {
+  return el(
+    'div',
+    { class: 'metric-card' },
+    el('div', { class: 'metric-title' }, title),
+    el('ul', { class: 'issue-list' }, ...items)
+  );
 }
 
 export function displayCategoryContent(
@@ -599,73 +656,36 @@ export function displayCategoryContent(
   category: CategoryResult,
   icon: string
 ): void {
+  const metrics = renderMetrics(category.metrics);
   if (category.issues.length === 0 && category.suggestions.length === 0) {
-    container.innerHTML = `
-      <div class="empty-state">
-        <div class="empty-state-icon">${icon}</div>
-        <div class="empty-state-success">Perfect Score!</div>
-        <div>No issues found in this category</div>
-      </div>
-      ${renderMetrics(category.metrics)}
-    `;
+    container.replaceChildren(
+      el(
+        'div',
+        { class: 'empty-state' },
+        el('div', { class: 'empty-state-icon' }, icon),
+        el('div', { class: 'empty-state-success' }, 'Perfect Score!'),
+        el('div', {}, 'No issues found in this category')
+      ),
+      ...(metrics ? [metrics] : [])
+    );
     return;
   }
 
-  let content = `
-    <div class="score-card" style="background: ${getScoreColor(
-      category.score
-    )};">
-      <div class="score-number">${category.score}</div>
-      <div class="score-label">Category Score</div>
-    </div>
-  `;
-
-  if (category.issues.length > 0) {
-    content += `
-      <div class="metric-card">
-        <div class="metric-title">🚨 Issues Found</div>
-        <ul class="issue-list">
-          ${category.issues
-            .map(
-              (issue) => `
-            <li class="issue-item issue-item--${escapeHtml(issue.severity)}">
-              <details>
-                <summary class="issue-summary">
-                  <span><strong>${escapeHtml(issue.type)}:</strong> ${escapeHtml(issue.message)}</span>
-                </summary>
-                <div class="issue-detail">
-                  ${renderIssueElements(issue)}
-                  <span class="severity-badge severity-badge--${escapeHtml(issue.severity)}">${escapeHtml(issue.severity)}</span>
-                </div>
-              </details>
-            </li>
-          `
+  container.replaceChildren(
+    scoreCard(category.score, 'Category Score'),
+    ...(category.issues.length > 0
+      ? [listCard('🚨 Issues Found', category.issues.map(renderIssue))]
+      : []),
+    ...(category.suggestions.length > 0
+      ? [
+          listCard(
+            '💡 Suggestions',
+            category.suggestions.map((suggestion) =>
+              el('li', { class: 'suggestion-item' }, suggestion)
             )
-            .join('')}
-        </ul>
-      </div>
-    `;
-  }
-
-  if (category.suggestions.length > 0) {
-    content += `
-      <div class="metric-card">
-        <div class="metric-title">💡 Suggestions</div>
-        <ul class="issue-list">
-          ${category.suggestions
-            .map(
-              (suggestion) => `
-            <li class="suggestion-item">${escapeHtml(suggestion)}</li>
-          `
-            )
-            .join('')}
-        </ul>
-      </div>
-    `;
-  }
-
-  content += renderMetrics(category.metrics);
-
-  container.innerHTML = content;
+          ),
+        ]
+      : []),
+    ...(metrics ? [metrics] : [])
+  );
 }
-

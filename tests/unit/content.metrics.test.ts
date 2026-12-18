@@ -253,7 +253,8 @@ describe('popup measurements', () => {
       '⚡'
     );
     const rows = Array.from(container.querySelectorAll('.measurement')).map(
-      (row) => row.textContent?.replace(/\s+/g, ' ').trim()
+      (row) =>
+        `${row.querySelector('dt')?.textContent} ${row.querySelector('dd')?.textContent}`
     );
     expect(rows).toEqual([
       'Largest contentful paint 1200 ms',
