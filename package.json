@@ -26,7 +26,7 @@
     }
   },
   "devDependencies": {
-    "@babel/core": "^8.1.7",
+    "@babel/core": "^8.1.9",
     "@babel/preset-env": "^8.1.5",
     "@playwright/test": "^1.66.1",
     "@testing-library/dom": "^10.4.2",
